@@ -71,13 +71,68 @@ export interface ExecutiveBrief {
   updated_at?: string
 }
 
-interface SiteOption {
+interface OperationalSiteOption {
   id: string
   callsign: string
   name: string
   address: string
   site_type: string
-  maps_url: string | null
+  maps_url?: string | null
+}
+
+const FLEET_CATEGORIES = ['Blindate', 'Scorta', 'Executive', 'Low-Profile'] as const
+
+function normalizeVehicleCategory(raw: string): string {
+  const t = (raw || '').toLowerCase()
+  if (t.includes('armored') || t.includes('blindat')) return 'Blindate'
+  if (t.includes('escort') || t.includes('scort')) return 'Scorta'
+  if (t.includes('low')) return 'Low-Profile'
+  return 'Executive'
+}
+
+const SITE_CATEGORIES = [
+  'Sedi Lavorative',
+  'Residenze',
+  'FFOO',
+  'DEA',
+  'Aeroporti',
+  'Porti',
+  'Stazioni Ferroviarie',
+  'Sedi Esterne / Trasferte',
+  'Hotel / Ristoranti',
+  'Altro',
+] as const
+
+function normalizeSiteCategory(rawType: string): string {
+  const t = (rawType || '').toLowerCase()
+  if (t.includes('ffoo') || t.includes('safe haven') || t.includes('polizia') || t.includes('carabinieri')) {
+    return 'FFOO'
+  }
+  if (t.includes('dea') || t.includes('sanitar') || t.includes('ospedale')) {
+    return 'DEA'
+  }
+  if (t.includes('residenz')) {
+    return 'Residenze'
+  }
+  if (t.includes('aeroport') || t.includes('fbo') || t.includes('eliport')) {
+    return 'Aeroporti'
+  }
+  if (t.includes('port') && !t.includes('aeroport')) {
+    return 'Porti'
+  }
+  if (t.includes('stazion') || t.includes('ferrovi')) {
+    return 'Stazioni Ferroviarie'
+  }
+  if (t.includes('estern') || t.includes('trasfert')) {
+    return 'Sedi Esterne / Trasferte'
+  }
+  if (t.includes('hotel') || t.includes('ristorant')) {
+    return 'Hotel / Ristoranti'
+  }
+  if (t.includes('ufficio') || t.includes('sede') || t.includes('filiale')) {
+    return 'Sedi Lavorative'
+  }
+  return 'Altro'
 }
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -500,7 +555,7 @@ interface MissionRiskPanelProps {
   isAnalyzingAi: boolean
   userEmail: string
   userId: string
-  resolveMapsUrl: (query: string) => string
+  buildMapsSearchUrl: (query: string) => string
   buildMapsRouteUrl: (origin: string, destination: string) => string
   onRunAiAnalysis: () => void
   onPrintMission: () => void
@@ -525,7 +580,7 @@ function MissionRiskPanel({
   isAnalyzingAi,
   userEmail,
   userId,
-  resolveMapsUrl,
+  buildMapsSearchUrl,
   buildMapsRouteUrl,
   onRunAiAnalysis,
   onPrintMission,
@@ -841,7 +896,7 @@ function MissionRiskPanel({
                   <div key={idx} className="flex items-start justify-between gap-2">
                     <span className="text-neutral-100">{entry}</span>
                     <a
-                      href={resolveMapsUrl(entry)}
+                      href={buildMapsSearchUrl(entry)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="shrink-0 text-xs uppercase font-bold px-2.5 py-1 rounded-md bg-neutral-900 hover:bg-neutral-800 text-emerald-400 border border-emerald-800/70 transition"
@@ -866,7 +921,7 @@ function MissionRiskPanel({
                   <div key={idx} className="flex items-start justify-between gap-2">
                     <span className="text-neutral-100">{entry}</span>
                     <a
-                      href={resolveMapsUrl(entry)}
+                      href={buildMapsSearchUrl(entry)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="shrink-0 text-xs uppercase font-bold px-2.5 py-1 rounded-md bg-neutral-900 hover:bg-neutral-800 text-sky-400 border border-sky-800/70 transition"
@@ -1341,10 +1396,11 @@ export default function MissionBoard({
   const router = useRouter()
   const missionFormRef = useRef<HTMLFormElement | null>(null)
 
+  const [isPanelOpen, setIsPanelOpen] = useState(true)
   const [missions, setMissions] = useState<Mission[]>(initialMissions)
   const [operators, setOperators] = useState<OperatorOption[]>([])
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
-  const [sites, setSites] = useState<SiteOption[]>([])
+  const [sites, setSites] = useState<OperationalSiteOption[]>([])
   const [riskList, setRiskList] = useState<RiskAssessment[]>([])
   const [briefList, setBriefList] = useState<ExecutiveBrief[]>([])
 
@@ -1357,7 +1413,12 @@ export default function MissionBoard({
   const [closeConfirmMissionId, setCloseConfirmMissionId] = useState<string | null>(null)
   const [closingMissionId, setClosingMissionId] = useState<string | null>(null)
   const [deleteConfirmMissionId, setDeleteConfirmMissionId] = useState<string | null>(null)
+
   const [showFleet, setShowFleet] = useState(false)
+  const [fleetCategoryFilter, setFleetCategoryFilter] = useState<string>('TUTTE')
+  const [fleetSearch, setFleetSearch] = useState('')
+  const [groupFleetByCategory, setGroupFleetByCategory] = useState(true)
+
   const [showMorningBrief, setShowMorningBrief] = useState(false)
   const [copiedMorningBrief, setCopiedMorningBrief] = useState(false)
   const [copiedMissionId, setCopiedMissionId] = useState<string | null>(null)
@@ -1393,42 +1454,40 @@ export default function MissionBoard({
   const [vehCallsign, setVehCallsign] = useState('')
   const [vehModel, setVehModel] = useState('')
   const [vehPlate, setVehPlate] = useState('')
-  const [vehCategory, setVehCategory] = useState('Executive')
+  const [vehCategory, setVehCategory] = useState<string>('Executive')
 
-  const formatSitePoint = (s: SiteOption) => `[${s.callsign}] ${s.name}, ${s.address}`
+  const formatSiteDisplay = (site: OperationalSiteOption) => {
+    return `[${site.callsign}] ${site.name} — ${site.address}`
+  }
 
-  const stripCallsignPrefix = (raw: string) => raw.replace(/^\[[^\]]+\]\s*/, '').trim()
+  const stripCallsignPrefix = (raw: string) => {
+    return raw.replace(/^\[[^\]]+\]\s*/, '').trim()
+  }
 
-  const resolveMapsUrl = useCallback(
+  const buildMapsSearchUrl = useCallback(
     (query: string) => {
       const trimmed = query.trim()
       const callsignMatch = trimmed.match(/^\[([^\]]+)\]/)
       if (callsignMatch) {
         const cs = callsignMatch[1].toUpperCase()
-        const matchedByCs = sites.find((s) => s.callsign.toUpperCase() === cs)
-        if (matchedByCs?.maps_url) return matchedByCs.maps_url
+        const matchedSite = sites.find((s) => s.callsign.toUpperCase() === cs)
+        if (matchedSite?.maps_url && matchedSite.maps_url.trim().startsWith('http')) {
+          return matchedSite.maps_url.trim()
+        }
       }
-      const lower = trimmed.toLowerCase()
-      const matchedByText = sites.find(
-        (s) =>
-          s.maps_url &&
-          (lower.includes(s.address.toLowerCase()) || lower.includes(s.name.toLowerCase()))
-      )
-      if (matchedByText?.maps_url) return matchedByText.maps_url
-
-      const clean = stripCallsignPrefix(trimmed)
-      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(clean)}`
+      const cleanQuery = stripCallsignPrefix(trimmed)
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanQuery)}`
     },
     [sites]
   )
 
-  const buildMapsRouteUrl = (origin: string, destination: string) => {
-    const cleanOrig = stripCallsignPrefix(origin)
+  const buildMapsRouteUrl = useCallback((origin: string, destination: string) => {
+    const cleanOrigin = stripCallsignPrefix(origin)
     const cleanDest = stripCallsignPrefix(destination)
     return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(
-      cleanOrig
+      cleanOrigin
     )}&destination=${encodeURIComponent(cleanDest)}&travelmode=driving`
-  }
+  }, [])
 
   const escapeHtml = (str: string) =>
     str
@@ -1816,10 +1875,7 @@ export default function MissionBoard({
         .order('callsign', { ascending: true }),
       supabase.from('vehicles').select('*').order('callsign', { ascending: true }),
       supabase.from('mission_risk_assessments').select('*'),
-      supabase
-        .from('operational_sites')
-        .select('id, callsign, name, address, site_type, maps_url')
-        .order('callsign', { ascending: true }),
+      supabase.from('operational_sites').select('*').order('callsign', { ascending: true }),
     ])
 
     if (opsRes.data) {
@@ -1830,7 +1886,7 @@ export default function MissionBoard({
     }
     if (vehRes.data) setVehicles(vehRes.data)
     if (riskRes.data) setRiskList(riskRes.data)
-    if (sitesRes.data) setSites(sitesRes.data as SiteOption[])
+    if (sitesRes.data) setSites(sitesRes.data as OperationalSiteOption[])
 
     if (isAdmin) {
       const briefRes = await supabase.from('mission_executive_briefs').select('*')
@@ -2311,7 +2367,7 @@ export default function MissionBoard({
       await supabase.from('audit_logs').insert([
         {
           user_email: userEmail,
-          action: `FLEET_ADD: [${cleanCallsign}] ${vehModel} (${cleanPlate})`,
+          action: `FLEET_ADD: [${cleanCallsign}] ${vehModel} (${cleanPlate}) [${vehCategory}]`,
           status: 'SUCCESS',
         },
       ])
@@ -2355,7 +2411,7 @@ export default function MissionBoard({
       if (assignedOperatorId) {
         const targetOp = operators.find((o) => o.id === assignedOperatorId)
         if (!targetOp || String(targetOp.role || '').trim().toLowerCase() === 'executive') {
-          throw new Error('Non è possibile assegnare una missione operativa all\'account Executive.')
+          throw new Error("Non è possibile assegnare una missione operativa all'account Executive.")
         }
       }
 
@@ -2487,16 +2543,13 @@ export default function MissionBoard({
     }
   }
 
-  const handleReassignOperator = async (
-    mission: Mission,
-    newOpId: string
-  ) => {
+  const handleReassignOperator = async (mission: Mission, newOpId: string) => {
     if (!isAdmin) return
     const cleanOpId = newOpId || null
     if (cleanOpId) {
       const targetOp = operators.find((o) => o.id === cleanOpId)
       if (!targetOp || String(targetOp.role || '').trim().toLowerCase() === 'executive') {
-        setError('Non è possibile assegnare missioni operative all\'account Executive.')
+        setError("Non è possibile assegnare missioni operative all'account Executive.")
         return
       }
     }
@@ -2718,6 +2771,41 @@ export default function MissionBoard({
     return m.status === filter
   })
 
+  const filteredVehicles = vehicles.filter((v) => {
+    const normCat = normalizeVehicleCategory(v.category)
+    if (fleetCategoryFilter !== 'TUTTE' && normCat !== fleetCategoryFilter) return false
+    if (!fleetSearch.trim()) return true
+    const q = fleetSearch.toLowerCase()
+    const hay = `${v.callsign} ${v.model} ${v.plate} ${normCat}`.toLowerCase()
+    return hay.includes(q)
+  })
+
+  const groupedVehicles = useMemo(() => {
+    const groups: { category: string; items: Vehicle[] }[] = []
+    for (const cat of FLEET_CATEGORIES) {
+      const items = filteredVehicles.filter((v) => normalizeVehicleCategory(v.category) === cat)
+      if (items.length > 0) {
+        groups.push({ category: cat, items })
+      }
+    }
+    return groups
+  }, [filteredVehicles])
+
+  const vehicleCountByCategory = (cat: string) => {
+    return vehicles.filter((v) => normalizeVehicleCategory(v.category) === cat).length
+  }
+
+  const groupedSiteOptions = useMemo(() => {
+    const groups: { category: string; items: OperationalSiteOption[] }[] = []
+    for (const cat of SITE_CATEGORIES) {
+      const items = sites.filter((s) => normalizeSiteCategory(s.site_type) === cat)
+      if (items.length > 0) {
+        groups.push({ category: cat, items })
+      }
+    }
+    return groups
+  }, [sites])
+
   const statusBadge = (status: Mission['status']) => {
     if (status === 'pianificata') return 'bg-amber-950/60 text-amber-300 border-amber-700'
     if (status === 'in corso') return 'bg-emerald-950/70 text-emerald-300 border-emerald-600'
@@ -2732,1238 +2820,1419 @@ export default function MissionBoard({
     return 'bg-neutral-900 text-neutral-400 border-neutral-700'
   }
 
+  const vehicleCategoryBadge = (rawCat: string) => {
+    const cat = normalizeVehicleCategory(rawCat)
+    if (cat === 'Blindate') return 'bg-red-950/80 text-red-300 border-red-700'
+    if (cat === 'Scorta') return 'bg-amber-950/80 text-amber-300 border-amber-700'
+    if (cat === 'Low-Profile') return 'bg-sky-950/80 text-sky-300 border-sky-700'
+    return 'bg-emerald-950/80 text-emerald-300 border-emerald-700'
+  }
+
+  const renderVehicleTable = (list: Vehicle[]) => (
+    <div className="overflow-x-auto border border-neutral-800 rounded-lg">
+      <table className="w-full text-left text-xs sm:text-sm">
+        <thead className="bg-neutral-900 text-neutral-400 uppercase border-b border-neutral-800 text-xs">
+          <tr>
+            <th className="px-3.5 py-2.5">Callsign</th>
+            <th className="px-3.5 py-2.5">Modello</th>
+            <th className="px-3.5 py-2.5">Targa</th>
+            <th className="px-3.5 py-2.5">Categoria</th>
+            <th className="px-3.5 py-2.5 text-right">Azioni</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-neutral-800/70">
+          {list.map((v) => {
+            const normCat = normalizeVehicleCategory(v.category)
+            return (
+              <tr key={v.id}>
+                <td className="px-3.5 py-2.5 font-bold font-mono text-emerald-400">
+                  {v.callsign}
+                </td>
+                <td className="px-3.5 py-2.5 text-white">{v.model}</td>
+                <td className="px-3.5 py-2.5 font-mono text-neutral-200">{v.plate}</td>
+                <td className="px-3.5 py-2.5">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-md border text-xs font-bold uppercase ${vehicleCategoryBadge(
+                      v.category
+                    )}`}
+                  >
+                    {normCat}
+                  </span>
+                </td>
+                <td className="px-3.5 py-2.5 text-right">
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteVehicle(v)}
+                    className="text-red-400 hover:text-red-300 text-xs font-semibold uppercase"
+                  >
+                    Rimuovi
+                  </button>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+
   return (
     <div className="bg-neutral-900 border border-neutral-800 border-t-2 border-t-neutral-200 rounded-xl p-4 sm:p-6 shadow-xl">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-neutral-800 pb-4">
+      <div
+        className={
+          'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ' +
+          (isPanelOpen ? 'border-b border-neutral-800 pb-4' : '')
+        }
+      >
         <div>
           <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
             Agenda Direzionale, Flotta &amp; Registro Missioni
           </h2>
           <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-            Movimenti multimodali, analisi AI, Safe Havens, Débriefing post-missione e archivio storico
+            Movimenti multimodali, analisi AI, Safe Havens, Débriefing post-missione e parco auto per categoria
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setOnlyMine(!onlyMine)}
-            className={
-              'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase border transition font-semibold ' +
-              (onlyMine
-                ? 'bg-emerald-950 text-emerald-300 border-emerald-600'
-                : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
-            }
-          >
-            Le mie ({myMissionsCount})
-          </button>
-
-          {(
-            [
-              { id: 'attive', label: 'Attive' },
-              { id: 'pianificata', label: 'Pianificate' },
-              { id: 'in corso', label: 'In Corso' },
-              { id: 'registro', label: `Registro (${closedRegistryCount})` },
-              { id: 'tutte', label: 'Tutte' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilter(tab.id)}
-              className={
-                'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase border transition flex items-center gap-1.5 ' +
-                (filter === tab.id
-                  ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
-                  : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
-              }
-            >
-              <span>{tab.label}</span>
-              {tab.id === 'registro' && pendingMyDebriefCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-neutral-950 text-[11px] font-bold animate-pulse">
-                  !
-                </span>
-              )}
-            </button>
-          ))}
-
-          {isAdmin && (
+          {isPanelOpen && (
             <>
               <button
                 type="button"
-                onClick={() => {
-                  setShowMorningBrief(!showMorningBrief)
-                  if (!showMorningBrief) {
-                    setShowFleet(false)
-                    resetMissionForm()
-                  }
-                }}
-                className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-amber-300 border border-amber-700/80 text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition font-semibold"
+                onClick={() => setOnlyMine(!onlyMine)}
+                className={
+                  'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase border transition font-semibold ' +
+                  (onlyMine
+                    ? 'bg-emerald-950 text-emerald-300 border-emerald-600'
+                    : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                }
               >
-                {showMorningBrief ? 'Chiudi Briefing' : 'Morning Briefing'}
+                Le mie ({myMissionsCount})
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowFleet(!showFleet)
-                  if (!showFleet) {
-                    resetMissionForm()
-                    setShowMorningBrief(false)
+
+              {(
+                [
+                  { id: 'attive', label: 'Attive' },
+                  { id: 'pianificata', label: 'Pianificate' },
+                  { id: 'in corso', label: 'In Corso' },
+                  { id: 'registro', label: `Registro (${closedRegistryCount})` },
+                  { id: 'tutte', label: 'Tutte' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  className={
+                    'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase border transition flex items-center gap-1.5 ' +
+                    (filter === tab.id
+                      ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
+                      : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
                   }
-                }}
-                className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition font-semibold"
-              >
-                {showFleet ? 'Chiudi Flotta' : `Flotta (${vehicles.length})`}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (showForm) {
-                    resetMissionForm()
-                  } else {
-                    setEditingMissionId(null)
-                    setAutoAiOnCreate(true)
-                    setShowFleet(false)
-                    setShowMorningBrief(false)
-                    setShowForm(true)
-                  }
-                }}
-                className="min-h-[38px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-1.5 rounded-lg transition"
-              >
-                {showForm ? 'Chiudi Modulo' : '+ Nuova Missione'}
-              </button>
+                >
+                  <span>{tab.label}</span>
+                  {tab.id === 'registro' && pendingMyDebriefCount > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-neutral-950 text-[11px] font-bold animate-pulse">
+                      !
+                    </span>
+                  )}
+                </button>
+              ))}
+
+              {isAdmin && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMorningBrief(!showMorningBrief)
+                      if (!showMorningBrief) {
+                        setShowFleet(false)
+                        resetMissionForm()
+                      }
+                    }}
+                    className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-amber-300 border border-amber-700/80 text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition font-semibold"
+                  >
+                    {showMorningBrief ? 'Chiudi Briefing' : 'Morning Briefing'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowFleet(!showFleet)
+                      if (!showFleet) {
+                        resetMissionForm()
+                        setShowMorningBrief(false)
+                      }
+                    }}
+                    className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition font-semibold"
+                  >
+                    {showFleet ? 'Chiudi Flotta' : `Flotta (${vehicles.length})`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (showForm) {
+                        resetMissionForm()
+                      } else {
+                        setEditingMissionId(null)
+                        setAutoAiOnCreate(true)
+                        setShowFleet(false)
+                        setShowMorningBrief(false)
+                        setShowForm(true)
+                      }
+                    }}
+                    className="min-h-[38px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-1.5 rounded-lg transition"
+                  >
+                    {showForm ? 'Chiudi Modulo' : '+ Nuova Missione'}
+                  </button>
+                </>
+              )}
             </>
           )}
+
+          <button
+            type="button"
+            onClick={() => setIsPanelOpen(!isPanelOpen)}
+            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
+          >
+            {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
+          </button>
         </div>
       </div>
 
-      {error && (
-        <div className="mt-4 p-3.5 bg-red-950/50 border border-red-800 text-red-200 text-sm rounded-lg">
-          {error}
-        </div>
-      )}
+      {isPanelOpen && (
+        <>
+          {error && (
+            <div className="mt-4 p-3.5 bg-red-950/50 border border-red-800 text-red-200 text-sm rounded-lg">
+              {error}
+            </div>
+          )}
 
-      {isAdmin && showMorningBrief && (
-        <div className="mt-5 p-4 sm:p-5 bg-neutral-950 border border-amber-800/80 rounded-xl space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div>
-              <div className="text-sm uppercase tracking-wider text-amber-400 font-bold">
-                Morning Briefing Direzione — Riepilogo Completo
+          {isAdmin && showMorningBrief && (
+            <div className="mt-5 p-4 sm:p-5 bg-neutral-950 border border-amber-800/80 rounded-xl space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div>
+                  <div className="text-sm uppercase tracking-wider text-amber-400 font-bold">
+                    Morning Briefing Direzione — Riepilogo Completo
+                  </div>
+                  <p className="text-xs sm:text-sm text-neutral-400">
+                    Include appuntamenti, movimentazioni multimodali, Country Intelligence, Safe Havens e Piano B
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={sendingTelegramBrief}
+                    onClick={handleSendMorningBriefingTelegram}
+                    className="min-h-[38px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs uppercase px-3.5 py-1.5 rounded-lg transition disabled:opacity-50"
+                  >
+                    {sendingTelegramBrief ? 'Invio Telegram...' : 'Invia Telegram'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePrintMorningBriefing}
+                    className="min-h-[38px] bg-neutral-200 hover:bg-white text-neutral-950 font-bold text-xs uppercase px-3.5 py-1.5 rounded-lg transition"
+                  >
+                    PDF / Stampa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyMorningBriefing}
+                    className="min-h-[38px] bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs uppercase px-3.5 py-1.5 rounded-lg transition"
+                  >
+                    {copiedMorningBrief ? 'Copiato' : 'Copia Testo'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowMorningBrief(false)}
+                    className="min-h-[38px] bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-semibold uppercase px-3.5 py-1.5 rounded-lg transition"
+                  >
+                    Chiudi Briefing
+                  </button>
+                </div>
               </div>
-              <p className="text-xs sm:text-sm text-neutral-400">
-                Include appuntamenti, movimentazioni multimodali, Country Intelligence, Safe Havens e Piano B
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={sendingTelegramBrief}
-                onClick={handleSendMorningBriefingTelegram}
-                className="min-h-[38px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs uppercase px-3.5 py-1.5 rounded-lg transition disabled:opacity-50"
-              >
-                {sendingTelegramBrief ? 'Invio Telegram...' : 'Invia Telegram'}
-              </button>
-              <button
-                type="button"
-                onClick={handlePrintMorningBriefing}
-                className="min-h-[38px] bg-neutral-200 hover:bg-white text-neutral-950 font-bold text-xs uppercase px-3.5 py-1.5 rounded-lg transition"
-              >
-                PDF / Stampa
-              </button>
-              <button
-                type="button"
-                onClick={handleCopyMorningBriefing}
-                className="min-h-[38px] bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs uppercase px-3.5 py-1.5 rounded-lg transition"
-              >
-                {copiedMorningBrief ? 'Copiato' : 'Copia Testo'}
-              </button>
-            </div>
-          </div>
 
-          {telegramBriefStatus && (
-            <div className="p-3 bg-sky-950/60 border border-sky-700 text-sky-200 text-sm rounded-lg">
-              {telegramBriefStatus}
+              {telegramBriefStatus && (
+                <div className="p-3 bg-sky-950/60 border border-sky-700 text-sky-200 text-sm rounded-lg">
+                  {telegramBriefStatus}
+                </div>
+              )}
+
+              <pre className="p-3.5 bg-neutral-900 border border-neutral-800 rounded-lg text-xs sm:text-sm text-neutral-100 whitespace-pre-wrap font-mono overflow-x-auto max-h-96 overflow-y-auto leading-relaxed">
+                {generateMorningBriefingText()}
+              </pre>
             </div>
           )}
 
-          <pre className="p-3.5 bg-neutral-900 border border-neutral-800 rounded-lg text-xs sm:text-sm text-neutral-100 whitespace-pre-wrap font-mono overflow-x-auto max-h-96 overflow-y-auto leading-relaxed">
-            {generateMorningBriefingText()}
-          </pre>
-        </div>
-      )}
-
-      {isAdmin && showFleet && (
-        <div className="mt-5 p-4 sm:p-5 bg-neutral-950 border border-neutral-800 rounded-xl space-y-4">
-          <div className="text-sm uppercase tracking-wider text-emerald-400 font-bold">
-            Registro Flotta &amp; Assetti Mobili
-          </div>
-
-          <form onSubmit={handleAddVehicle} className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-            <input
-              type="text"
-              required
-              value={vehCallsign}
-              onChange={(e) => setVehCallsign(e.target.value.toUpperCase())}
-              placeholder="Callsign (es. UNIT-01)"
-              className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white uppercase"
-            />
-            <input
-              type="text"
-              required
-              value={vehModel}
-              onChange={(e) => setVehModel(e.target.value)}
-              placeholder="Modello (es. Mercedes V-Class)"
-              className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-            />
-            <input
-              type="text"
-              required
-              value={vehPlate}
-              onChange={(e) => setVehPlate(e.target.value.toUpperCase())}
-              placeholder="Targa (es. GH123AB)"
-              className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white uppercase"
-            />
-            <select
-              value={vehCategory}
-              onChange={(e) => setVehCategory(e.target.value)}
-              className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-            >
-              <option value="Executive">Executive Sedan / Van</option>
-              <option value="Armored">Blindato (B6/B7)</option>
-              <option value="Escort">Scorta / Supporto</option>
-              <option value="Low-Profile">Low-Profile / Civile</option>
-            </select>
-            <button
-              type="submit"
-              disabled={loading}
-              className="min-h-[42px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase rounded-lg px-4 py-2 transition"
-            >
-              + Aggiungi Mezzo
-            </button>
-          </form>
-
-          {vehicles.length > 0 ? (
-            <div className="overflow-x-auto border border-neutral-800 rounded-lg">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="bg-neutral-900 text-neutral-400 uppercase border-b border-neutral-800 text-xs">
-                  <tr>
-                    <th className="px-3.5 py-2.5">Callsign</th>
-                    <th className="px-3.5 py-2.5">Modello</th>
-                    <th className="px-3.5 py-2.5">Targa</th>
-                    <th className="px-3.5 py-2.5">Categoria</th>
-                    <th className="px-3.5 py-2.5 text-right">Azioni</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-800/70">
-                  {vehicles.map((v) => (
-                    <tr key={v.id}>
-                      <td className="px-3.5 py-2.5 font-bold font-mono text-emerald-400">
-                        {v.callsign}
-                      </td>
-                      <td className="px-3.5 py-2.5 text-white">{v.model}</td>
-                      <td className="px-3.5 py-2.5 font-mono text-neutral-200">{v.plate}</td>
-                      <td className="px-3.5 py-2.5 text-neutral-300">{v.category}</td>
-                      <td className="px-3.5 py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteVehicle(v)}
-                          className="text-red-400 hover:text-red-300 text-xs font-semibold uppercase"
-                        >
-                          Rimuovi
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="text-sm text-neutral-400">
-              Nessun mezzo censito in flotta. Inserisci il primo veicolo qui sopra.
-            </p>
-          )}
-        </div>
-      )}
-
-      {isAdmin && showForm && (
-        <form
-          ref={missionFormRef}
-          onSubmit={handleSaveMission}
-          className="mt-5 p-4 sm:p-5 bg-neutral-950 border border-emerald-500/50 rounded-xl space-y-4 text-sm"
-        >
-          <div className="text-sm uppercase tracking-wider text-emerald-400 font-bold">
-            {editingMissionId
-              ? 'Modifica Ordine di Servizio / Trasferta Multimodale'
-              : 'Nuovo Ordine di Servizio / Trasferta Multimodale'}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                Cliente / VIP / Oggetto Agenda *
-              </label>
-              <input
-                type="text"
-                required
-                value={clientVip}
-                onChange={(e) => setClientVip(e.target.value)}
-                placeholder="Denominazione soggetto o codice"
-                className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                Operatore Assegnato (Escluso Executive)
-              </label>
-              <select
-                value={assignedOperatorId}
-                onChange={(e) => setAssignedOperatorId(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-              >
-                <option value="">-- Non ancora assegnato --</option>
-                {operators.map((op) => (
-                  <option key={op.id} value={op.id}>
-                    {op.callsign ? `[${op.callsign}] ` : ''}
-                    {op.full_name || op.email}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                Assetto / Mezzo Principale *
-              </label>
-              {vehicles.length > 0 ? (
-                <select
-                  required
-                  value={assignedVehicleId}
-                  onChange={(e) => setAssignedVehicleId(e.target.value)}
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+          {isAdmin && showFleet && (
+            <div className="mt-5 p-4 sm:p-5 bg-neutral-950 border border-neutral-800 rounded-xl space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-neutral-800 pb-3">
+                <div>
+                  <div className="text-sm uppercase tracking-wider text-emerald-400 font-bold">
+                    Registro Flotta &amp; Assetti Mobili
+                  </div>
+                  <p className="text-xs text-neutral-400 mt-0.5">
+                    Gestione e filtro parco auto per tipologia operativa (Blindate, Scorta, Executive, Low-Profile)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowFleet(false)}
+                  className="min-h-[36px] bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-semibold uppercase px-3.5 py-1.5 rounded-lg transition"
                 >
-                  <option value="">-- Seleziona veicolo dal registro --</option>
-                  {editingMissionId && manualVehicle && (
-                    <option value="__KEEP_EXISTING__">Attuale: {manualVehicle}</option>
-                  )}
-                  {vehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      [{v.callsign}] {v.model} - {v.plate} ({v.category})
-                    </option>
-                  ))}
-                </select>
-              ) : (
+                  Chiudi Flotta
+                </button>
+              </div>
+
+              <form onSubmit={handleAddVehicle} className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                 <input
                   type="text"
                   required
-                  value={manualVehicle}
-                  onChange={(e) => setManualVehicle(e.target.value)}
-                  placeholder="Modello / Targa / Callsign / Multimodale"
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  value={vehCallsign}
+                  onChange={(e) => setVehCallsign(e.target.value.toUpperCase())}
+                  placeholder="Callsign (es. UNIT-01)"
+                  className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white uppercase"
                 />
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                  Inizio Finestra *
-                </label>
                 <input
-                  type="datetime-local"
+                  type="text"
                   required
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  value={vehModel}
+                  onChange={(e) => setVehModel(e.target.value)}
+                  placeholder="Modello (es. Mercedes V-Class)"
+                  className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                  Fine Finestra *
-                </label>
                 <input
-                  type="datetime-local"
+                  type="text"
                   required
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  value={vehPlate}
+                  onChange={(e) => setVehPlate(e.target.value.toUpperCase())}
+                  placeholder="Targa (es. GH123AB)"
+                  className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white uppercase"
                 />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                Origine Generale / Partenza (Pick-up) *
-              </label>
-              {sites.length > 0 && (
                 <select
-                  aria-label="Seleziona sede partenza"
-                  value=""
-                  onChange={(e) => {
-                    const selected = sites.find((s) => s.id === e.target.value)
-                    if (selected) setPickupPoint(formatSitePoint(selected))
-                  }}
-                  className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-emerald-300"
+                  value={vehCategory}
+                  onChange={(e) => setVehCategory(e.target.value)}
+                  className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
                 >
-                  <option value="">-- Inserisci da Registro Sedi (Partenza) --</option>
-                  {sites.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      [{s.callsign}] {s.name} ({s.address})
-                    </option>
-                  ))}
+                  <option value="Blindate">Blindate (B6/B7)</option>
+                  <option value="Scorta">Scorta / Supporto</option>
+                  <option value="Executive">Executive Sedan / Van</option>
+                  <option value="Low-Profile">Low-Profile / Civile</option>
                 </select>
-              )}
-              <input
-                type="text"
-                required
-                value={pickupPoint}
-                onChange={(e) => setPickupPoint(e.target.value)}
-                placeholder="Es. [HQ-EUR] Seven Holding S.p.A., Piazza Luigi Sturzo, 15, Roma"
-                className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                Destinazione Finale (Drop-off) *
-              </label>
-              {sites.length > 0 && (
-                <select
-                  aria-label="Seleziona sede arrivo"
-                  value=""
-                  onChange={(e) => {
-                    const selected = sites.find((s) => s.id === e.target.value)
-                    if (selected) setDropoffPoint(formatSitePoint(selected))
-                  }}
-                  className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-emerald-300"
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="min-h-[42px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase rounded-lg px-4 py-2 transition"
                 >
-                  <option value="">-- Inserisci da Registro Sedi (Arrivo) --</option>
-                  {sites.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      [{s.callsign}] {s.name} ({s.address})
-                    </option>
-                  ))}
-                </select>
-              )}
-              <input
-                type="text"
-                required
-                value={dropoffPoint}
-                onChange={(e) => setDropoffPoint(e.target.value)}
-                placeholder="Es. Aeroporto Roma Fiumicino (FCO)"
-                className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-              />
-            </div>
-          </div>
+                  + Aggiungi Mezzo
+                </button>
+              </form>
 
-          <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div>
-                <div className="text-xs sm:text-sm uppercase font-bold text-sky-400">
-                  Piano di Viaggio &amp; Tappe Multimodali (Auto, Treno, Volo, Scali)
-                </div>
-                <p className="text-xs sm:text-sm text-neutral-400">
-                  Aggiungi o modifica ogni segmento del viaggio per l&apos;analisi AI completa
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleAddDraftLeg}
-                className="min-h-[38px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs uppercase px-3.5 py-1.5 rounded-lg transition shrink-0"
-              >
-                + Aggiungi Tappa / Mezzo
-              </button>
-            </div>
-
-            {draftLegs.length > 0 ? (
-              <div className="space-y-3">
-                {draftLegs.map((leg, idx) => (
-                  <div
-                    key={leg.id}
-                    className="bg-neutral-950 border border-neutral-800 rounded-lg p-3.5 space-y-3 text-sm"
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setFleetCategoryFilter('TUTTE')}
+                    className={
+                      'min-h-[34px] px-3 py-1 rounded-lg text-xs uppercase border transition ' +
+                      (fleetCategoryFilter === 'TUTTE'
+                        ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
+                        : 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                    }
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase text-sky-400">
-                        Tappa #{idx + 1}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveDraftLeg(leg.id)}
-                        className="text-xs font-semibold uppercase text-red-400 hover:text-red-300"
-                      >
-                        Rimuovi Tappa
-                      </button>
-                    </div>
+                    Tutte ({vehicles.length})
+                  </button>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                      <div>
-                        <label className="block text-xs uppercase text-neutral-400 mb-1">
-                          Modalita Trasporto *
-                        </label>
-                        <select
-                          value={leg.transport_mode}
-                          onChange={(e) =>
-                            handleUpdateDraftLeg(leg.id, 'transport_mode', e.target.value)
-                          }
-                          className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                        >
-                          <option value="Auto / NCC">Auto / NCC</option>
-                          <option value="Auto Blindata">Auto Blindata</option>
-                          <option value="Treno Alta Velocita">Treno Alta Velocita</option>
-                          <option value="Volo Commerciale">Volo Commerciale</option>
-                          <option value="Jet Privato / FBO">Jet Privato / FBO</option>
-                          <option value="Elicottero">Elicottero</option>
-                          <option value="Traghetto / Nave">Traghetto / Nave</option>
-                        </select>
-                      </div>
+                  {FLEET_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setFleetCategoryFilter(cat)}
+                      className={
+                        'min-h-[34px] px-3 py-1 rounded-lg text-xs uppercase border transition ' +
+                        (fleetCategoryFilter === cat
+                          ? 'bg-emerald-400 text-neutral-950 border-emerald-400 font-bold'
+                          : 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                      }
+                    >
+                      {cat} ({vehicleCountByCategory(cat)})
+                    </button>
+                  ))}
+                </div>
 
-                      <div>
-                        <label className="block text-xs uppercase text-neutral-400 mb-1">
-                          Partenza Tappa *
-                        </label>
-                        {sites.length > 0 && (
-                          <select
-                            aria-label="Seleziona sede partenza tappa"
-                            value=""
-                            onChange={(e) => {
-                              const selected = sites.find((s) => s.id === e.target.value)
-                              if (selected) {
-                                handleUpdateDraftLeg(leg.id, 'origin', formatSitePoint(selected))
-                              }
-                            }}
-                            className="w-full mb-1.5 bg-neutral-900 border border-neutral-700 rounded-lg p-1.5 text-base sm:text-xs text-sky-300"
-                          >
-                            <option value="">-- Sede registrata --</option>
-                            {sites.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                [{s.callsign}] {s.name}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                        <input
-                          type="text"
-                          required
-                          value={leg.origin}
-                          onChange={(e) => handleUpdateDraftLeg(leg.id, 'origin', e.target.value)}
-                          placeholder="Es. Roma Fiumicino (FCO)"
-                          className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase text-neutral-400 mb-1">
-                          Arrivo Tappa *
-                        </label>
-                        {sites.length > 0 && (
-                          <select
-                            aria-label="Seleziona sede arrivo tappa"
-                            value=""
-                            onChange={(e) => {
-                              const selected = sites.find((s) => s.id === e.target.value)
-                              if (selected) {
-                                handleUpdateDraftLeg(
-                                  leg.id,
-                                  'destination',
-                                  formatSitePoint(selected)
-                                )
-                              }
-                            }}
-                            className="w-full mb-1.5 bg-neutral-900 border border-neutral-700 rounded-lg p-1.5 text-base sm:text-xs text-sky-300"
-                          >
-                            <option value="">-- Sede registrata --</option>
-                            {sites.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                [{s.callsign}] {s.name}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                        <input
-                          type="text"
-                          required
-                          value={leg.destination}
-                          onChange={(e) =>
-                            handleUpdateDraftLeg(leg.id, 'destination', e.target.value)
-                          }
-                          placeholder="Es. Nairobi (NBO)"
-                          className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase text-neutral-400 mb-1">
-                          Vettore / Volo / Targa
-                        </label>
-                        <input
-                          type="text"
-                          value={leg.carrier_code}
-                          onChange={(e) =>
-                            handleUpdateDraftLeg(leg.id, 'carrier_code', e.target.value)
-                          }
-                          placeholder="Es. Volo KQ125"
-                          className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase text-neutral-400 mb-1">
-                          Partenza Tappa (Opz.)
-                        </label>
-                        <input
-                          type="datetime-local"
-                          value={leg.departure_time}
-                          onChange={(e) =>
-                            handleUpdateDraftLeg(leg.id, 'departure_time', e.target.value)
-                          }
-                          className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase text-neutral-400 mb-1">
-                          Arrivo Tappa (Opz.)
-                        </label>
-                        <input
-                          type="datetime-local"
-                          value={leg.arrival_time}
-                          onChange={(e) =>
-                            handleUpdateDraftLeg(leg.id, 'arrival_time', e.target.value)
-                          }
-                          className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                        />
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="block text-xs uppercase text-neutral-400 mb-1">
-                          Dettagli Operativi Tappa
-                        </label>
-                        <input
-                          type="text"
-                          value={leg.notes}
-                          onChange={(e) => handleUpdateDraftLeg(leg.id, 'notes', e.target.value)}
-                          placeholder="Es. Terminal, Gate, Dogana, Scorta locale"
-                          className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={fleetSearch}
+                    onChange={(e) => setFleetSearch(e.target.value)}
+                    placeholder="Cerca callsign, modello, targa..."
+                    className="bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-1.5 text-base sm:text-xs text-white w-full sm:w-52 focus:outline-none focus:border-emerald-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setGroupFleetByCategory(!groupFleetByCategory)}
+                    className={
+                      'min-h-[34px] px-3 py-1 rounded-lg text-xs uppercase border transition font-semibold ' +
+                      (groupFleetByCategory
+                        ? 'bg-sky-950/80 text-sky-300 border-sky-600'
+                        : 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                    }
+                  >
+                    {groupFleetByCategory ? 'Raggruppati: ON' : 'Raggruppati: OFF'}
+                  </button>
+                </div>
               </div>
+
+              {filteredVehicles.length > 0 ? (
+                groupFleetByCategory && fleetCategoryFilter === 'TUTTE' ? (
+                  <div className="space-y-4">
+                    {groupedVehicles.map((group) => (
+                      <div key={group.category} className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-md border text-xs font-bold uppercase ${vehicleCategoryBadge(
+                              group.category
+                            )}`}
+                          >
+                            {group.category}
+                          </span>
+                          <span className="text-xs font-mono text-neutral-400">
+                            ({group.items.length})
+                          </span>
+                        </div>
+                        {renderVehicleTable(group.items)}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  renderVehicleTable(filteredVehicles)
+                )
+              ) : (
+                <p className="text-sm text-neutral-400">
+                  Nessun mezzo trovato per il filtro selezionato.
+                </p>
+              )}
+            </div>
+          )}
+
+          {isAdmin && showForm && (
+            <form
+              ref={missionFormRef}
+              onSubmit={handleSaveMission}
+              className="mt-5 p-4 sm:p-5 bg-neutral-950 border border-emerald-500/50 rounded-xl space-y-4 text-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm uppercase tracking-wider text-emerald-400 font-bold">
+                  {editingMissionId
+                    ? 'Modifica Ordine di Servizio / Trasferta Multimodale'
+                    : 'Nuovo Ordine di Servizio / Trasferta Multimodale'}
+                </div>
+                <button
+                  type="button"
+                  onClick={resetMissionForm}
+                  className="min-h-[34px] bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-700 text-xs font-semibold uppercase px-3 py-1 rounded-lg"
+                >
+                  Chiudi Modulo
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Cliente / VIP / Oggetto Agenda *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={clientVip}
+                    onChange={(e) => setClientVip(e.target.value)}
+                    placeholder="Denominazione soggetto o codice"
+                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Operatore Assegnato (Escluso Executive)
+                  </label>
+                  <select
+                    value={assignedOperatorId}
+                    onChange={(e) => setAssignedOperatorId(e.target.value)}
+                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  >
+                    <option value="">-- Non ancora assegnato --</option>
+                    {operators.map((op) => (
+                      <option key={op.id} value={op.id}>
+                        {op.callsign ? `[${op.callsign}] ` : ''}
+                        {op.full_name || op.email}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Assetto / Mezzo Principale *
+                  </label>
+                  {vehicles.length > 0 ? (
+                    <select
+                      required
+                      value={assignedVehicleId}
+                      onChange={(e) => setAssignedVehicleId(e.target.value)}
+                      className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                    >
+                      <option value="">-- Seleziona veicolo dal registro --</option>
+                      {editingMissionId && manualVehicle && (
+                        <option value="__KEEP_EXISTING__">Attuale: {manualVehicle}</option>
+                      )}
+                      {FLEET_CATEGORIES.map((cat) => {
+                        const catVehicles = vehicles.filter(
+                          (v) => normalizeVehicleCategory(v.category) === cat
+                        )
+                        if (catVehicles.length === 0) return null
+                        return (
+                          <optgroup key={cat} label={cat}>
+                            {catVehicles.map((v) => (
+                              <option key={v.id} value={v.id}>
+                                [{v.callsign}] {v.model} - {v.plate} ({cat})
+                              </option>
+                            ))}
+                          </optgroup>
+                        )
+                      })}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      required
+                      value={manualVehicle}
+                      onChange={(e) => setManualVehicle(e.target.value)}
+                      placeholder="Modello / Targa / Callsign / Multimodale"
+                      className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                    />
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                      Inizio Finestra *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
+                      className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                      Fine Finestra *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                      className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Origine Generale / Partenza (Pick-up) *
+                  </label>
+                  {sites.length > 0 && (
+                    <select
+                      aria-label="Seleziona sede partenza"
+                      value=""
+                      onChange={(e) => {
+                        const selected = sites.find((s) => s.id === e.target.value)
+                        if (selected) {
+                          setPickupPoint(formatSiteDisplay(selected))
+                        }
+                      }}
+                      className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-emerald-300"
+                    >
+                      <option value="">-- Seleziona da Registro Sedi / Luoghi --</option>
+                      {groupedSiteOptions.map((grp) => (
+                        <optgroup key={grp.category} label={grp.category}>
+                          {grp.items.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              [{s.callsign}] {s.name} ({s.address})
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  )}
+                  <input
+                    type="text"
+                    required
+                    value={pickupPoint}
+                    onChange={(e) => setPickupPoint(e.target.value)}
+                    placeholder="Es. [HQ-EUR] Seven Holding S.p.A. — Piazza Luigi Sturzo, 15, Roma"
+                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Destinazione Finale (Drop-off) *
+                  </label>
+                  {sites.length > 0 && (
+                    <select
+                      aria-label="Seleziona sede arrivo"
+                      value=""
+                      onChange={(e) => {
+                        const selected = sites.find((s) => s.id === e.target.value)
+                        if (selected) {
+                          setDropoffPoint(formatSiteDisplay(selected))
+                        }
+                      }}
+                      className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-emerald-300"
+                    >
+                      <option value="">-- Seleziona da Registro Sedi / Luoghi --</option>
+                      {groupedSiteOptions.map((grp) => (
+                        <optgroup key={grp.category} label={grp.category}>
+                          {grp.items.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              [{s.callsign}] {s.name} ({s.address})
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  )}
+                  <input
+                    type="text"
+                    required
+                    value={dropoffPoint}
+                    onChange={(e) => setDropoffPoint(e.target.value)}
+                    placeholder="Es. Aeroporto Fiumicino (FCO) / Indirizzo destinazione"
+                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div>
+                    <div className="text-xs sm:text-sm uppercase font-bold text-sky-400">
+                      Piano di Viaggio &amp; Tappe Multimodali (Auto, Treno, Volo, Scali)
+                    </div>
+                    <p className="text-xs sm:text-sm text-neutral-400">
+                      Aggiungi o modifica ogni segmento del viaggio per l&apos;analisi AI completa
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddDraftLeg}
+                    className="min-h-[38px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs uppercase px-3.5 py-1.5 rounded-lg transition shrink-0"
+                  >
+                    + Aggiungi Tappa / Mezzo
+                  </button>
+                </div>
+
+                {draftLegs.length > 0 ? (
+                  <div className="space-y-3">
+                    {draftLegs.map((leg, idx) => (
+                      <div
+                        key={leg.id}
+                        className="bg-neutral-950 border border-neutral-800 rounded-lg p-3.5 space-y-3 text-sm"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold uppercase text-sky-400">
+                            Tappa #{idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveDraftLeg(leg.id)}
+                            className="text-xs font-semibold uppercase text-red-400 hover:text-red-300"
+                          >
+                            Rimuovi Tappa
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                          <div>
+                            <label className="block text-xs uppercase text-neutral-400 mb-1">
+                              Modalita Trasporto *
+                            </label>
+                            <select
+                              value={leg.transport_mode}
+                              onChange={(e) =>
+                                handleUpdateDraftLeg(leg.id, 'transport_mode', e.target.value)
+                              }
+                              className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                            >
+                              <option value="Auto / NCC">Auto / NCC</option>
+                              <option value="Auto Blindata">Auto Blindata</option>
+                              <option value="Treno Alta Velocita">Treno Alta Velocita</option>
+                              <option value="Volo Commerciale">Volo Commerciale</option>
+                              <option value="Jet Privato / FBO">Jet Privato / FBO</option>
+                              <option value="Elicottero">Elicottero</option>
+                              <option value="Traghetto / Nave">Traghetto / Nave</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs uppercase text-neutral-400 mb-1">
+                              Partenza Tappa *
+                            </label>
+                            {sites.length > 0 && (
+                              <select
+                                aria-label="Sede rapida partenza tappa"
+                                value=""
+                                onChange={(e) => {
+                                  const selected = sites.find((s) => s.id === e.target.value)
+                                  if (selected) {
+                                    handleUpdateDraftLeg(
+                                      leg.id,
+                                      'origin',
+                                      formatSiteDisplay(selected)
+                                    )
+                                  }
+                                }}
+                                className="w-full mb-1.5 bg-neutral-900 border border-neutral-700 rounded-lg p-1.5 text-base sm:text-xs text-emerald-300"
+                              >
+                                <option value="">-- Sede / Luogo rapido --</option>
+                                {groupedSiteOptions.map((grp) => (
+                                  <optgroup key={grp.category} label={grp.category}>
+                                    {grp.items.map((s) => (
+                                      <option key={s.id} value={s.id}>
+                                        [{s.callsign}] {s.name}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                ))}
+                              </select>
+                            )}
+                            <input
+                              type="text"
+                              required
+                              value={leg.origin}
+                              onChange={(e) => handleUpdateDraftLeg(leg.id, 'origin', e.target.value)}
+                              placeholder="Es. Roma Fiumicino (FCO)"
+                              className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs uppercase text-neutral-400 mb-1">
+                              Arrivo Tappa *
+                            </label>
+                            {sites.length > 0 && (
+                              <select
+                                aria-label="Sede rapida arrivo tappa"
+                                value=""
+                                onChange={(e) => {
+                                  const selected = sites.find((s) => s.id === e.target.value)
+                                  if (selected) {
+                                    handleUpdateDraftLeg(
+                                      leg.id,
+                                      'destination',
+                                      formatSiteDisplay(selected)
+                                    )
+                                  }
+                                }}
+                                className="w-full mb-1.5 bg-neutral-900 border border-neutral-700 rounded-lg p-1.5 text-base sm:text-xs text-emerald-300"
+                              >
+                                <option value="">-- Sede / Luogo rapido --</option>
+                                {groupedSiteOptions.map((grp) => (
+                                  <optgroup key={grp.category} label={grp.category}>
+                                    {grp.items.map((s) => (
+                                      <option key={s.id} value={s.id}>
+                                        [{s.callsign}] {s.name}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                ))}
+                              </select>
+                            )}
+                            <input
+                              type="text"
+                              required
+                              value={leg.destination}
+                              onChange={(e) =>
+                                handleUpdateDraftLeg(leg.id, 'destination', e.target.value)
+                              }
+                              placeholder="Es. Nairobi (NBO)"
+                              className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs uppercase text-neutral-400 mb-1">
+                              Vettore / Volo / Targa
+                            </label>
+                            <input
+                              type="text"
+                              value={leg.carrier_code}
+                              onChange={(e) =>
+                                handleUpdateDraftLeg(leg.id, 'carrier_code', e.target.value)
+                              }
+                              placeholder="Es. Volo KQ125"
+                              className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs uppercase text-neutral-400 mb-1">
+                              Partenza Tappa (Opz.)
+                            </label>
+                            <input
+                              type="datetime-local"
+                              value={leg.departure_time}
+                              onChange={(e) =>
+                                handleUpdateDraftLeg(leg.id, 'departure_time', e.target.value)
+                              }
+                              className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs uppercase text-neutral-400 mb-1">
+                              Arrivo Tappa (Opz.)
+                            </label>
+                            <input
+                              type="datetime-local"
+                              value={leg.arrival_time}
+                              onChange={(e) =>
+                                handleUpdateDraftLeg(leg.id, 'arrival_time', e.target.value)
+                              }
+                              className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                            />
+                          </div>
+
+                          <div className="sm:col-span-2">
+                            <label className="block text-xs uppercase text-neutral-400 mb-1">
+                              Dettagli Operativi Tappa
+                            </label>
+                            <input
+                              type="text"
+                              value={leg.notes}
+                              onChange={(e) => handleUpdateDraftLeg(leg.id, 'notes', e.target.value)}
+                              placeholder="Es. Terminal, Gate, Dogana, Scorta locale"
+                              className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-xs sm:text-sm text-neutral-400">
+                    Nessuna tappa intermedia aggiunta: verra analizzata la tratta diretta.
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                  Note Logistica Generali (Visibili anche all&apos;operatore sul campo)
+                </label>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Accesso carraio, pass ZTL, tempi di attesa, dotazioni"
+                  className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <label className="flex items-center gap-2.5 text-xs sm:text-sm text-sky-300 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={autoAiOnCreate}
+                    onChange={(e) => setAutoAiOnCreate(e.target.checked)}
+                    className="accent-sky-400 w-4 h-4 shrink-0"
+                  />
+                  <span>
+                    {editingMissionId
+                      ? 'Ricalcola automaticamente Valutazione Rischio AI Real-Time al salvataggio'
+                      : 'Elabora automaticamente Valutazione Rischio AI Real-Time (Tappe, Profilo Paese, Safe Havens & Piano B)'}
+                  </span>
+                </label>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={resetMissionForm}
+                    className="min-h-[42px] bg-neutral-900 text-neutral-300 border border-neutral-700 text-xs sm:text-sm uppercase px-4 py-2 rounded-lg font-semibold"
+                  >
+                    Annulla
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="min-h-[42px] bg-white hover:bg-neutral-200 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-5 py-2 rounded-lg transition disabled:opacity-50"
+                  >
+                    {loading
+                      ? 'Salvataggio...'
+                      : editingMissionId
+                      ? 'Aggiorna Missione'
+                      : 'Conferma e Registra'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
+
+          <div className="mt-5 space-y-4">
+            {filteredMissions.length > 0 ? (
+              filteredMissions.map((mission) => {
+                const isClosed = mission.status === 'chiusa'
+                const isArchived = isClosed && Boolean(mission.debriefing_completed_at)
+                const isExecutor = mission.assigned_operator_id === userId
+                const canCompileDebrief = isClosed && !isArchived && (isExecutor || isAdmin)
+                const canUserClose = !isClosed && (isAdmin || isExecutor)
+                const canOperatorUpdate = !isClosed && (isAdmin || isExecutor)
+
+                const risk = riskList.find((r) => r.mission_id === mission.id)
+                const brief = isAdmin
+                  ? briefList.find((b) => b.mission_id === mission.id)
+                  : undefined
+                const isRiskExpanded = expandedRiskId === mission.id
+                const isBriefExpanded = isAdmin && expandedBriefId === mission.id
+                const isDebriefExpanded =
+                  isClosed && (expandedDebriefId === mission.id || canCompileDebrief)
+
+                const isCheckingIn = checkingInId === mission.id
+                const lastCheckIn = lastCheckIns[mission.id]
+                const isConfirmingSos = sosConfirmId === mission.id
+                const isSendingSos = sendingSosId === mission.id
+                const sosAlert = sentSosAlerts[mission.id]
+                const isAnalyzingThis = analyzingMissionId === mission.id
+                const isConfirmingClose = closeConfirmMissionId === mission.id
+                const isClosingThis = closingMissionId === mission.id
+                const isConfirmingDelete = deleteConfirmMissionId === mission.id
+                const missionLegs = Array.isArray(mission.route_legs) ? mission.route_legs : []
+
+                return (
+                  <div
+                    key={mission.id}
+                    className={
+                      'bg-neutral-950 border rounded-xl p-4 sm:p-5 space-y-4 ' +
+                      (sosAlert
+                        ? 'border-red-600'
+                        : canCompileDebrief
+                        ? 'border-amber-500/80'
+                        : isClosed
+                        ? 'border-neutral-800/80'
+                        : isExecutor
+                        ? 'border-emerald-700/80'
+                        : 'border-neutral-800')
+                    }
+                  >
+                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                      <div className="space-y-2 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={
+                              'px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold ' +
+                              statusBadge(mission.status)
+                            }
+                          >
+                            {mission.status}
+                          </span>
+
+                          {isArchived && (
+                            <span className="px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold bg-emerald-950/70 text-emerald-300 border-emerald-700">
+                              Archiviata in Registro
+                            </span>
+                          )}
+
+                          {isClosed && !isArchived && (
+                            <span className="px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold bg-amber-950/80 text-amber-300 border-amber-600 animate-pulse">
+                              In Attesa Débriefing Operatore
+                            </span>
+                          )}
+
+                          <span
+                            className={
+                              'px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold ' +
+                              threatBadge(risk?.threat_level)
+                            }
+                          >
+                            {risk ? `Rischio: ${risk.threat_level}` : 'Rischio: N/D'}
+                          </span>
+                          {missionLegs.length > 0 && (
+                            <span className="px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold bg-sky-950/70 text-sky-300 border-sky-700">
+                              {missionLegs.length} Tappe
+                            </span>
+                          )}
+                          {isAdmin && brief && (
+                            <span className="px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold bg-amber-950/70 text-amber-300 border-amber-700">
+                              Dossier OK
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <span className="text-base sm:text-lg font-bold text-white uppercase tracking-wide">
+                            {mission.client_vip}
+                          </span>
+                          <span className="text-neutral-600">•</span>
+                          <span className="text-neutral-200 font-semibold font-mono text-xs sm:text-sm">
+                            {mission.assigned_vehicle}
+                          </span>
+                          <span className="text-neutral-600">•</span>
+                          <span
+                            className={
+                              'px-2.5 py-0.5 rounded-md text-xs font-semibold ' +
+                              (mission.assigned_operator_id
+                                ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/70'
+                                : 'bg-neutral-900 text-neutral-400 border border-neutral-800')
+                            }
+                          >
+                            Op: {formatOperatorLabel(mission.assigned_operator_id)}
+                          </span>
+                        </div>
+
+                        <div className="text-neutral-300 font-mono text-xs sm:text-sm">
+                          <span className="text-neutral-400 font-sans">Finestra:</span>{' '}
+                          {formatDateTime(mission.start_time)} &rarr; {formatDateTime(mission.end_time)}
+                          {mission.closed_at && (
+                            <span className="text-neutral-400">
+                              {' '}
+                              (Chiusa il {formatDateTime(mission.closed_at)})
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 text-neutral-100 text-sm sm:text-base font-medium">
+                          <a
+                            href={buildMapsSearchUrl(mission.pickup_point)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline decoration-neutral-600 hover:decoration-emerald-400 hover:text-emerald-300 transition"
+                          >
+                            {mission.pickup_point}
+                          </a>
+                          <span className="text-emerald-400 font-bold">&rarr;</span>
+                          <a
+                            href={buildMapsSearchUrl(mission.dropoff_point)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline decoration-neutral-600 hover:decoration-emerald-400 hover:text-emerald-300 transition"
+                          >
+                            {mission.dropoff_point}
+                          </a>
+                          <a
+                            href={buildMapsRouteUrl(mission.pickup_point, mission.dropoff_point)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs uppercase font-bold px-2.5 py-1 rounded-md bg-neutral-900 hover:bg-neutral-800 text-emerald-400 border border-emerald-800/70 transition"
+                          >
+                            Rotta Maps ↗
+                          </a>
+                        </div>
+
+                        {missionLegs.length > 0 && (
+                          <div className="mt-2 bg-neutral-900 border border-neutral-800 rounded-lg p-3 space-y-1.5 text-xs sm:text-sm">
+                            <div className="text-xs uppercase font-bold text-sky-400">
+                              Dettaglio Tappe &amp; Mezzi:
+                            </div>
+                            {missionLegs.map((leg, idx) => (
+                              <div
+                                key={idx}
+                                className="text-neutral-200 flex flex-wrap items-center gap-1.5"
+                              >
+                                <span className="px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800 text-xs font-bold uppercase">
+                                  {leg.leg_number || idx + 1}. {leg.transport_mode}
+                                </span>
+                                {leg.carrier_code && (
+                                  <span className="text-amber-300 font-mono font-semibold">
+                                    [{leg.carrier_code}]
+                                  </span>
+                                )}
+                                <span>
+                                  {leg.origin} &rarr; {leg.destination}
+                                </span>
+                                {leg.notes && (
+                                  <span className="text-neutral-400 italic">({leg.notes})</span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {isAdmin && brief?.counterpart_name && (
+                          <div className="text-xs sm:text-sm text-amber-300">
+                            <span className="text-neutral-400">Interlocutore:</span>{' '}
+                            {brief.counterpart_name}
+                            {brief.counterpart_role ? ` (${brief.counterpart_role})` : ''}
+                            {brief.travel_booking_ref ? ` | Travel: ${brief.travel_booking_ref}` : ''}
+                          </div>
+                        )}
+
+                        {mission.notes && (
+                          <div className="text-neutral-300 italic text-sm pt-0.5">
+                            Note Logistica: {mission.notes}
+                          </div>
+                        )}
+
+                        {lastCheckIn && (
+                          <div className="pt-1 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-sky-300">
+                            <span className="px-2 py-0.5 rounded bg-sky-950/70 border border-sky-800 font-bold uppercase text-xs">
+                              Check-in GPS OK {lastCheckIn.time}
+                            </span>
+                            <span className="font-mono">
+                              {lastCheckIn.lat}, {lastCheckIn.lng} ({lastCheckIn.accuracy}m)
+                            </span>
+                            <a
+                              href={buildMapsSearchUrl(`${lastCheckIn.lat},${lastCheckIn.lng}`)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="underline decoration-sky-600 hover:text-sky-200 font-semibold"
+                            >
+                              Vedi su Maps ↗
+                            </a>
+                          </div>
+                        )}
+
+                        {sosAlert && (
+                          <div className="pt-1 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-red-300">
+                            <span className="px-2.5 py-0.5 rounded bg-red-600 text-white font-bold uppercase text-xs">
+                              ALLERTA SOS INVIATA ({sosAlert.time})
+                            </span>
+                            <span className="font-mono">
+                              {sosAlert.coords
+                                ? `${sosAlert.coords} (${sosAlert.accuracy}m)`
+                                : 'GPS non disponibile'}
+                            </span>
+                            {sosAlert.coords && (
+                              <a
+                                href={buildMapsSearchUrl(sosAlert.coords)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="underline decoration-red-500 hover:text-white font-semibold"
+                              >
+                                Apri su Maps ↗
+                              </a>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 self-start lg:self-center">
+                        {isClosed && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!canCompileDebrief) {
+                                setExpandedDebriefId(isDebriefExpanded ? null : mission.id)
+                                if (!isDebriefExpanded) {
+                                  setExpandedRiskId(null)
+                                  setExpandedBriefId(null)
+                                }
+                              }
+                            }}
+                            className={
+                              'min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
+                              (canCompileDebrief
+                                ? 'bg-amber-400 text-neutral-950 border-amber-300'
+                                : isDebriefExpanded
+                                ? 'bg-emerald-400 text-neutral-950 border-emerald-400'
+                                : 'bg-neutral-900 hover:bg-neutral-800 text-emerald-300 border-emerald-700/80')
+                            }
+                          >
+                            {canCompileDebrief
+                              ? 'Compila Débriefing'
+                              : isDebriefExpanded
+                              ? 'Chiudi Débriefing'
+                              : 'Débriefing Operativo'}
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExpandedRiskId(isRiskExpanded ? null : mission.id)
+                            if (!isRiskExpanded) {
+                              setExpandedBriefId(null)
+                              if (!canCompileDebrief) setExpandedDebriefId(null)
+                            }
+                          }}
+                          className={
+                            'min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
+                            (isRiskExpanded
+                              ? 'bg-emerald-400 text-neutral-950 border-emerald-400'
+                              : 'bg-neutral-900 hover:bg-neutral-800 text-emerald-300 border-emerald-700/80')
+                          }
+                        >
+                          {isAnalyzingThis
+                            ? 'AI in corso...'
+                            : isRiskExpanded
+                            ? 'Chiudi Risk'
+                            : 'Risk & Safe Havens'}
+                        </button>
+
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setExpandedBriefId(isBriefExpanded ? null : mission.id)
+                              if (!isBriefExpanded) {
+                                setExpandedRiskId(null)
+                                if (!canCompileDebrief) setExpandedDebriefId(null)
+                              }
+                            }}
+                            className={
+                              'min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
+                              (isBriefExpanded
+                                ? 'bg-amber-400 text-neutral-950 border-amber-400'
+                                : 'bg-neutral-900 hover:bg-neutral-800 text-amber-300 border-amber-700/80')
+                            }
+                          >
+                            {isBriefExpanded ? 'Chiudi Dossier' : 'Dossier'}
+                          </button>
+                        )}
+
+                        {!isClosed && canOperatorUpdate && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={isCheckingIn}
+                              onClick={() => handleGpsCheckIn(mission)}
+                              className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider font-semibold border transition bg-neutral-900 hover:bg-neutral-800 text-sky-300 border-sky-800/80 disabled:opacity-50"
+                            >
+                              {isCheckingIn ? 'GPS...' : 'Check-in GPS'}
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isSendingSos}
+                              onClick={() => handleSosClick(mission)}
+                              title="Doppio clic rapido per inviare allerta SOS con posizione GPS"
+                              className={
+                                'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
+                                (isConfirmingSos
+                                  ? 'bg-red-600 hover:bg-red-500 text-white border-red-400 animate-pulse'
+                                  : 'bg-red-950/80 hover:bg-red-900 text-red-300 border-red-800') +
+                                ' disabled:opacity-50'
+                              }
+                            >
+                              {isSendingSos
+                                ? 'INVIO...'
+                                : isConfirmingSos
+                                ? 'CONFERMA!'
+                                : 'SOS'}
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleCopyFullMissionText(mission)}
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase font-semibold border transition bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border-neutral-700"
+                        >
+                          {copiedMissionId === mission.id ? 'Copiato' : 'Copia'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handlePrintMission(mission)}
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase font-semibold border transition bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border-neutral-700"
+                        >
+                          PDF
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadMissionIcs(mission)}
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase font-semibold border transition bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border-neutral-700"
+                        >
+                          .ICS
+                        </button>
+
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => handleEditMission(mission)}
+                            className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase font-semibold border transition bg-neutral-900 hover:bg-neutral-800 text-neutral-100 border-neutral-700"
+                          >
+                            Modifica
+                          </button>
+                        )}
+
+                        {isAdmin && (
+                          <select
+                            aria-label="Assegna operatore"
+                            value={mission.assigned_operator_id || ''}
+                            onChange={(e) =>
+                              handleReassignOperator(mission, e.target.value)
+                            }
+                            className="min-h-[38px] bg-neutral-900 border border-neutral-700 text-neutral-100 text-xs font-semibold rounded-lg px-3 py-1.5"
+                          >
+                            <option value="">Op: Non assegnato</option>
+                            {operators.map((op) => (
+                              <option key={op.id} value={op.id}>
+                                {op.callsign ? `[${op.callsign}] ` : ''}
+                                {op.full_name || op.email}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+
+                        {isAdmin ? (
+                          <select
+                            aria-label="Stato missione"
+                            value={mission.status}
+                            onChange={(e) =>
+                              handleStatusChange(
+                                mission,
+                                e.target.value as Mission['status']
+                              )
+                            }
+                            className="min-h-[38px] bg-neutral-900 border border-neutral-700 text-neutral-100 text-xs font-semibold uppercase rounded-lg px-3 py-1.5"
+                          >
+                            <option value="pianificata">Pianificata</option>
+                            <option value="in corso">In Corso</option>
+                            <option value="chiusa">
+                              {isClosed ? 'Chiusa (Registro)' : 'Chiudi Missione...'}
+                            </option>
+                          </select>
+                        ) : !isClosed && canOperatorUpdate ? (
+                          <select
+                            aria-label="Stato missione"
+                            value={mission.status}
+                            onChange={(e) =>
+                              handleStatusChange(
+                                mission,
+                                e.target.value as Mission['status']
+                              )
+                            }
+                            className="min-h-[38px] bg-neutral-900 border border-neutral-700 text-neutral-100 text-xs font-semibold uppercase rounded-lg px-3 py-1.5"
+                          >
+                            <option value="pianificata">Pianificata</option>
+                            <option value="in corso">In Corso</option>
+                            <option value="chiusa" disabled={!canUserClose}>
+                              Chiudi Missione...
+                            </option>
+                          </select>
+                        ) : (
+                          <span className="min-h-[38px] inline-flex items-center px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-400 text-xs font-bold uppercase">
+                            {isClosed ? 'Bloccata' : 'Sola Lettura'}
+                          </span>
+                        )}
+
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteMission(mission)}
+                            title={
+                              isClosed
+                                ? 'Doppio clic rapido per eliminare definitivamente dal Registro'
+                                : 'Elimina missione'
+                            }
+                            className={
+                              'min-h-[38px] text-xs font-semibold uppercase px-3 py-1.5 rounded-lg border transition ' +
+                              (isConfirmingDelete
+                                ? 'bg-red-600 hover:bg-red-500 text-white border-red-400 animate-pulse'
+                                : 'bg-neutral-900 hover:bg-red-950/70 text-neutral-400 hover:text-red-300 border-neutral-800 hover:border-red-800')
+                            }
+                          >
+                            {isConfirmingDelete ? 'Conferma Elimina?' : 'Elimina'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {!isClosed && isConfirmingClose && (
+                      <div className="p-4 bg-amber-950/40 border border-amber-500/80 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+                        <div className="text-amber-100">
+                          <strong>Confermi la chiusura della missione?</strong> Verrà spostata nel <strong>Registro</strong> e potrai compilare il <strong>Débriefing Operativo</strong> finale.
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={isClosingThis}
+                            onClick={() => setCloseConfirmMissionId(null)}
+                            className="min-h-[38px] bg-neutral-900 text-neutral-200 border border-neutral-700 text-xs uppercase font-semibold px-3.5 py-1.5 rounded-lg"
+                          >
+                            Annulla
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isClosingThis}
+                            onClick={() => handleConfirmCloseMission(mission)}
+                            className="min-h-[38px] bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs uppercase font-bold px-4 py-1.5 rounded-lg transition disabled:opacity-50"
+                          >
+                            {isClosingThis ? 'Chiusura...' : 'Conferma Chiusura'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {isDebriefExpanded && (
+                      <MissionDebriefingPanel
+                        canCompile={canCompileDebrief}
+                        isAdmin={isAdmin}
+                        mission={mission}
+                        onAuditUpdated={onAuditUpdated}
+                        onDebriefingSaved={handleDebriefingSaved}
+                        operatorLabel={formatOperatorLabel(mission.assigned_operator_id)}
+                        userEmail={userEmail}
+                      />
+                    )}
+
+                    {isBriefExpanded && (
+                      <ExecutiveBriefPanel
+                        brief={brief}
+                        isLockedClosed={isClosed && !isAdmin}
+                        mission={mission}
+                        onAuditUpdated={onAuditUpdated}
+                        onBriefSaved={handleBriefSaved}
+                        operatorLabel={formatOperatorLabel(mission.assigned_operator_id)}
+                        risk={risk}
+                        userEmail={userEmail}
+                        userId={userId}
+                      />
+                    )}
+
+                    {isRiskExpanded && (
+                      <MissionRiskPanel
+                        assignedVehicle={mission.assigned_vehicle}
+                        buildMapsRouteUrl={buildMapsRouteUrl}
+                        buildMapsSearchUrl={buildMapsSearchUrl}
+                        clientVip={mission.client_vip}
+                        dropoffPoint={mission.dropoff_point}
+                        endTime={mission.end_time}
+                        isAdmin={isAdmin}
+                        isAnalyzingAi={isAnalyzingThis}
+                        isLockedClosed={isClosed && !isAdmin}
+                        missionId={mission.id}
+                        notes={mission.notes}
+                        onRunAiAnalysis={() => runAiRouteRiskAnalysis(mission)}
+                        onPrintMission={() => handlePrintMission(mission)}
+                        onRiskSaved={handleRiskSaved}
+                        onAuditUpdated={onAuditUpdated}
+                        operatorLabel={formatOperatorLabel(mission.assigned_operator_id)}
+                        pickupPoint={mission.pickup_point}
+                        risk={risk}
+                        routeLegs={mission.route_legs}
+                        startTime={mission.start_time}
+                        userEmail={userEmail}
+                        userId={userId}
+                      />
+                    )}
+                  </div>
+                )
+              })
             ) : (
-              <div className="text-xs sm:text-sm text-neutral-400">
-                Nessuna tappa intermedia aggiunta: verra analizzata la tratta diretta.
+              <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
+                {filter === 'registro'
+                  ? 'Nessuna missione chiusa presente nel Registro.'
+                  : 'Nessuna missione presente per il filtro selezionato.'}
               </div>
             )}
           </div>
-
-          <div>
-            <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-              Note Logistica Generali (Visibili anche all&apos;operatore sul campo)
-            </label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Accesso carraio, pass ZTL, tempi di attesa, dotazioni"
-              className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-            />
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-            <label className="flex items-center gap-2.5 text-xs sm:text-sm text-sky-300 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={autoAiOnCreate}
-                onChange={(e) => setAutoAiOnCreate(e.target.checked)}
-                className="accent-sky-400 w-4 h-4 shrink-0"
-              />
-              <span>
-                {editingMissionId
-                  ? 'Ricalcola automaticamente Valutazione Rischio AI Real-Time al salvataggio'
-                  : 'Elabora automaticamente Valutazione Rischio AI Real-Time (Tappe, Profilo Paese, Safe Havens & Piano B)'}
-              </span>
-            </label>
-
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={resetMissionForm}
-                className="min-h-[42px] bg-neutral-900 text-neutral-300 border border-neutral-700 text-xs sm:text-sm uppercase px-4 py-2 rounded-lg font-semibold"
-              >
-                Annulla
-              </button>
-              <button
-                type="submit"
-                disabled={loading}
-                className="min-h-[42px] bg-white hover:bg-neutral-200 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-5 py-2 rounded-lg transition disabled:opacity-50"
-              >
-                {loading
-                  ? 'Salvataggio...'
-                  : editingMissionId
-                  ? 'Aggiorna Missione'
-                  : 'Conferma e Registra'}
-              </button>
-            </div>
-          </div>
-        </form>
+        </>
       )}
-
-      <div className="mt-5 space-y-4">
-        {filteredMissions.length > 0 ? (
-          filteredMissions.map((mission) => {
-            const isClosed = mission.status === 'chiusa'
-            const isArchived = isClosed && Boolean(mission.debriefing_completed_at)
-            const isExecutor = mission.assigned_operator_id === userId
-            const canCompileDebrief = isClosed && !isArchived && (isExecutor || isAdmin)
-            const canUserClose = !isClosed && (isAdmin || isExecutor)
-            const canOperatorUpdate = !isClosed && (isAdmin || isExecutor)
-
-            const risk = riskList.find((r) => r.mission_id === mission.id)
-            const brief = isAdmin
-              ? briefList.find((b) => b.mission_id === mission.id)
-              : undefined
-            const isRiskExpanded = expandedRiskId === mission.id
-            const isBriefExpanded = isAdmin && expandedBriefId === mission.id
-            const isDebriefExpanded =
-              isClosed && (expandedDebriefId === mission.id || canCompileDebrief)
-
-            const isCheckingIn = checkingInId === mission.id
-            const lastCheckIn = lastCheckIns[mission.id]
-            const isConfirmingSos = sosConfirmId === mission.id
-            const isSendingSos = sendingSosId === mission.id
-            const sosAlert = sentSosAlerts[mission.id]
-            const isAnalyzingThis = analyzingMissionId === mission.id
-            const isConfirmingClose = closeConfirmMissionId === mission.id
-            const isClosingThis = closingMissionId === mission.id
-            const isConfirmingDelete = deleteConfirmMissionId === mission.id
-            const missionLegs = Array.isArray(mission.route_legs) ? mission.route_legs : []
-
-            return (
-              <div
-                key={mission.id}
-                className={
-                  'bg-neutral-950 border rounded-xl p-4 sm:p-5 space-y-4 ' +
-                  (sosAlert
-                    ? 'border-red-600'
-                    : canCompileDebrief
-                    ? 'border-amber-500/80'
-                    : isClosed
-                    ? 'border-neutral-800/80'
-                    : isExecutor
-                    ? 'border-emerald-700/80'
-                    : 'border-neutral-800')
-                }
-              >
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                  <div className="space-y-2 text-sm">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={
-                          'px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold ' +
-                          statusBadge(mission.status)
-                        }
-                      >
-                        {mission.status}
-                      </span>
-
-                      {isArchived && (
-                        <span className="px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold bg-emerald-950/70 text-emerald-300 border-emerald-700">
-                          Archiviata in Registro
-                        </span>
-                      )}
-
-                      {isClosed && !isArchived && (
-                        <span className="px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold bg-amber-950/80 text-amber-300 border-amber-600 animate-pulse">
-                          In Attesa Débriefing Operatore
-                        </span>
-                      )}
-
-                      <span
-                        className={
-                          'px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold ' +
-                          threatBadge(risk?.threat_level)
-                        }
-                      >
-                        {risk ? `Rischio: ${risk.threat_level}` : 'Rischio: N/D'}
-                      </span>
-                      {missionLegs.length > 0 && (
-                        <span className="px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold bg-sky-950/70 text-sky-300 border-sky-700">
-                          {missionLegs.length} Tappe
-                        </span>
-                      )}
-                      {isAdmin && brief && (
-                        <span className="px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold bg-amber-950/70 text-amber-300 border-amber-700">
-                          Dossier OK
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      <span className="text-base sm:text-lg font-bold text-white uppercase tracking-wide">
-                        {mission.client_vip}
-                      </span>
-                      <span className="text-neutral-600">•</span>
-                      <span className="text-neutral-200 font-semibold font-mono text-xs sm:text-sm">
-                        {mission.assigned_vehicle}
-                      </span>
-                      <span className="text-neutral-600">•</span>
-                      <span
-                        className={
-                          'px-2.5 py-0.5 rounded-md text-xs font-semibold ' +
-                          (mission.assigned_operator_id
-                            ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/70'
-                            : 'bg-neutral-900 text-neutral-400 border border-neutral-800')
-                        }
-                      >
-                        Op: {formatOperatorLabel(mission.assigned_operator_id)}
-                      </span>
-                    </div>
-
-                    <div className="text-neutral-300 font-mono text-xs sm:text-sm">
-                      <span className="text-neutral-400 font-sans">Finestra:</span>{' '}
-                      {formatDateTime(mission.start_time)} &rarr; {formatDateTime(mission.end_time)}
-                      {mission.closed_at && (
-                        <span className="text-neutral-400">
-                          {' '}
-                          (Chiusa il {formatDateTime(mission.closed_at)})
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 text-neutral-100 text-sm sm:text-base font-medium">
-                      <a
-                        href={resolveMapsUrl(mission.pickup_point)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline decoration-neutral-600 hover:decoration-emerald-400 hover:text-emerald-300 transition"
-                      >
-                        {mission.pickup_point}
-                      </a>
-                      <span className="text-emerald-400 font-bold">&rarr;</span>
-                      <a
-                        href={resolveMapsUrl(mission.dropoff_point)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline decoration-neutral-600 hover:decoration-emerald-400 hover:text-emerald-300 transition"
-                      >
-                        {mission.dropoff_point}
-                      </a>
-                      <a
-                        href={buildMapsRouteUrl(mission.pickup_point, mission.dropoff_point)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs uppercase font-bold px-2.5 py-1 rounded-md bg-neutral-900 hover:bg-neutral-800 text-emerald-400 border border-emerald-800/70 transition"
-                      >
-                        Rotta Maps ↗
-                      </a>
-                    </div>
-
-                    {missionLegs.length > 0 && (
-                      <div className="mt-2 bg-neutral-900 border border-neutral-800 rounded-lg p-3 space-y-1.5 text-xs sm:text-sm">
-                        <div className="text-xs uppercase font-bold text-sky-400">
-                          Dettaglio Tappe &amp; Mezzi:
-                        </div>
-                        {missionLegs.map((leg, idx) => (
-                          <div
-                            key={idx}
-                            className="text-neutral-200 flex flex-wrap items-center gap-1.5"
-                          >
-                            <span className="px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800 text-xs font-bold uppercase">
-                              {leg.leg_number || idx + 1}. {leg.transport_mode}
-                            </span>
-                            {leg.carrier_code && (
-                              <span className="text-amber-300 font-mono font-semibold">
-                                [{leg.carrier_code}]
-                              </span>
-                            )}
-                            <span>
-                              {leg.origin} &rarr; {leg.destination}
-                            </span>
-                            {leg.notes && (
-                              <span className="text-neutral-400 italic">({leg.notes})</span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {isAdmin && brief?.counterpart_name && (
-                      <div className="text-xs sm:text-sm text-amber-300">
-                        <span className="text-neutral-400">Interlocutore:</span>{' '}
-                        {brief.counterpart_name}
-                        {brief.counterpart_role ? ` (${brief.counterpart_role})` : ''}
-                        {brief.travel_booking_ref ? ` | Travel: ${brief.travel_booking_ref}` : ''}
-                      </div>
-                    )}
-
-                    {mission.notes && (
-                      <div className="text-neutral-300 italic text-sm pt-0.5">
-                        Note Logistica: {mission.notes}
-                      </div>
-                    )}
-
-                    {lastCheckIn && (
-                      <div className="pt-1 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-sky-300">
-                        <span className="px-2 py-0.5 rounded bg-sky-950/70 border border-sky-800 font-bold uppercase text-xs">
-                          Check-in GPS OK {lastCheckIn.time}
-                        </span>
-                        <span className="font-mono">
-                          {lastCheckIn.lat}, {lastCheckIn.lng} ({lastCheckIn.accuracy}m)
-                        </span>
-                        <a
-                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                            `${lastCheckIn.lat},${lastCheckIn.lng}`
-                          )}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="underline decoration-sky-600 hover:text-sky-200 font-semibold"
-                        >
-                          Vedi su Maps ↗
-                        </a>
-                      </div>
-                    )}
-
-                    {sosAlert && (
-                      <div className="pt-1 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-red-300">
-                        <span className="px-2.5 py-0.5 rounded bg-red-600 text-white font-bold uppercase text-xs">
-                          ALLERTA SOS INVIATA ({sosAlert.time})
-                        </span>
-                        <span className="font-mono">
-                          {sosAlert.coords
-                            ? `${sosAlert.coords} (${sosAlert.accuracy}m)`
-                            : 'GPS non disponibile'}
-                        </span>
-                        {sosAlert.coords && (
-                          <a
-                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                              sosAlert.coords
-                            )}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="underline decoration-red-500 hover:text-white font-semibold"
-                          >
-                            Apri su Maps ↗
-                          </a>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 self-start lg:self-center">
-                    {isClosed && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!canCompileDebrief) {
-                            setExpandedDebriefId(isDebriefExpanded ? null : mission.id)
-                            if (!isDebriefExpanded) {
-                              setExpandedRiskId(null)
-                              setExpandedBriefId(null)
-                            }
-                          }
-                        }}
-                        className={
-                          'min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
-                          (canCompileDebrief
-                            ? 'bg-amber-400 text-neutral-950 border-amber-300'
-                            : isDebriefExpanded
-                            ? 'bg-emerald-400 text-neutral-950 border-emerald-400'
-                            : 'bg-neutral-900 hover:bg-neutral-800 text-emerald-300 border-emerald-700/80')
-                        }
-                      >
-                        {canCompileDebrief
-                          ? 'Compila Débriefing'
-                          : isDebriefExpanded
-                          ? 'Chiudi Débriefing'
-                          : 'Débriefing Operativo'}
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExpandedRiskId(isRiskExpanded ? null : mission.id)
-                        if (!isRiskExpanded) {
-                          setExpandedBriefId(null)
-                          if (!canCompileDebrief) setExpandedDebriefId(null)
-                        }
-                      }}
-                      className={
-                        'min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
-                        (isRiskExpanded
-                          ? 'bg-emerald-400 text-neutral-950 border-emerald-400'
-                          : 'bg-neutral-900 hover:bg-neutral-800 text-emerald-300 border-emerald-700/80')
-                      }
-                    >
-                      {isAnalyzingThis
-                        ? 'AI in corso...'
-                        : isRiskExpanded
-                        ? 'Chiudi Risk'
-                        : 'Risk & Safe Havens'}
-                    </button>
-
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setExpandedBriefId(isBriefExpanded ? null : mission.id)
-                          if (!isBriefExpanded) {
-                            setExpandedRiskId(null)
-                            if (!canCompileDebrief) setExpandedDebriefId(null)
-                          }
-                        }}
-                        className={
-                          'min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
-                          (isBriefExpanded
-                            ? 'bg-amber-400 text-neutral-950 border-amber-400'
-                            : 'bg-neutral-900 hover:bg-neutral-800 text-amber-300 border-amber-700/80')
-                        }
-                      >
-                        {isBriefExpanded ? 'Chiudi Dossier' : 'Dossier'}
-                      </button>
-                    )}
-
-                    {!isClosed && canOperatorUpdate && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={isCheckingIn}
-                          onClick={() => handleGpsCheckIn(mission)}
-                          className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider font-semibold border transition bg-neutral-900 hover:bg-neutral-800 text-sky-300 border-sky-800/80 disabled:opacity-50"
-                        >
-                          {isCheckingIn ? 'GPS...' : 'Check-in GPS'}
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={isSendingSos}
-                          onClick={() => handleSosClick(mission)}
-                          title="Doppio clic rapido per inviare allerta SOS con posizione GPS"
-                          className={
-                            'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
-                            (isConfirmingSos
-                              ? 'bg-red-600 hover:bg-red-500 text-white border-red-400 animate-pulse'
-                              : 'bg-red-950/80 hover:bg-red-900 text-red-300 border-red-800') +
-                            ' disabled:opacity-50'
-                          }
-                        >
-                          {isSendingSos
-                            ? 'INVIO...'
-                            : isConfirmingSos
-                            ? 'CONFERMA!'
-                            : 'SOS'}
-                        </button>
-                      </>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => handleCopyFullMissionText(mission)}
-                      className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase font-semibold border transition bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border-neutral-700"
-                    >
-                      {copiedMissionId === mission.id ? 'Copiato' : 'Copia'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handlePrintMission(mission)}
-                      className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase font-semibold border transition bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border-neutral-700"
-                    >
-                      PDF
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadMissionIcs(mission)}
-                      className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase font-semibold border transition bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border-neutral-700"
-                    >
-                      .ICS
-                    </button>
-
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => handleEditMission(mission)}
-                        className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase font-semibold border transition bg-neutral-900 hover:bg-neutral-800 text-neutral-100 border-neutral-700"
-                      >
-                        Modifica
-                      </button>
-                    )}
-
-                    {isAdmin && (
-                      <select
-                        aria-label="Assegna operatore"
-                        value={mission.assigned_operator_id || ''}
-                        onChange={(e) =>
-                          handleReassignOperator(mission, e.target.value)
-                        }
-                        className="min-h-[38px] bg-neutral-900 border border-neutral-700 text-neutral-100 text-xs font-semibold rounded-lg px-3 py-1.5"
-                      >
-                        <option value="">Op: Non assegnato</option>
-                        {operators.map((op) => (
-                          <option key={op.id} value={op.id}>
-                            {op.callsign ? `[${op.callsign}] ` : ''}
-                            {op.full_name || op.email}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-
-                    {isAdmin ? (
-                      <select
-                        aria-label="Stato missione"
-                        value={mission.status}
-                        onChange={(e) =>
-                          handleStatusChange(
-                            mission,
-                            e.target.value as Mission['status']
-                          )
-                        }
-                        className="min-h-[38px] bg-neutral-900 border border-neutral-700 text-neutral-100 text-xs font-semibold uppercase rounded-lg px-3 py-1.5"
-                      >
-                        <option value="pianificata">Pianificata</option>
-                        <option value="in corso">In Corso</option>
-                        <option value="chiusa">
-                          {isClosed ? 'Chiusa (Registro)' : 'Chiudi Missione...'}
-                        </option>
-                      </select>
-                    ) : !isClosed && canOperatorUpdate ? (
-                      <select
-                        aria-label="Stato missione"
-                        value={mission.status}
-                        onChange={(e) =>
-                          handleStatusChange(
-                            mission,
-                            e.target.value as Mission['status']
-                          )
-                        }
-                        className="min-h-[38px] bg-neutral-900 border border-neutral-700 text-neutral-100 text-xs font-semibold uppercase rounded-lg px-3 py-1.5"
-                      >
-                        <option value="pianificata">Pianificata</option>
-                        <option value="in corso">In Corso</option>
-                        <option value="chiusa" disabled={!canUserClose}>
-                          Chiudi Missione...
-                        </option>
-                      </select>
-                    ) : (
-                      <span className="min-h-[38px] inline-flex items-center px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-400 text-xs font-bold uppercase">
-                        {isClosed ? 'Bloccata' : 'Sola Lettura'}
-                      </span>
-                    )}
-
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMission(mission)}
-                        title={
-                          isClosed
-                            ? 'Doppio clic rapido per eliminare definitivamente dal Registro'
-                            : 'Elimina missione'
-                        }
-                        className={
-                          'min-h-[38px] text-xs font-semibold uppercase px-3 py-1.5 rounded-lg border transition ' +
-                          (isConfirmingDelete
-                            ? 'bg-red-600 hover:bg-red-500 text-white border-red-400 animate-pulse'
-                            : 'bg-neutral-900 hover:bg-red-950/70 text-neutral-400 hover:text-red-300 border-neutral-800 hover:border-red-800')
-                        }
-                      >
-                        {isConfirmingDelete ? 'Conferma Elimina?' : 'Elimina'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {!isClosed && isConfirmingClose && (
-                  <div className="p-4 bg-amber-950/40 border border-amber-500/80 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
-                    <div className="text-amber-100">
-                      <strong>Confermi la chiusura della missione?</strong> Verrà spostata nel <strong>Registro</strong> e potrai compilare il <strong>Débriefing Operativo</strong> finale.
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        disabled={isClosingThis}
-                        onClick={() => setCloseConfirmMissionId(null)}
-                        className="min-h-[38px] bg-neutral-900 text-neutral-200 border border-neutral-700 text-xs uppercase font-semibold px-3.5 py-1.5 rounded-lg"
-                      >
-                        Annulla
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isClosingThis}
-                        onClick={() => handleConfirmCloseMission(mission)}
-                        className="min-h-[38px] bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs uppercase font-bold px-4 py-1.5 rounded-lg transition disabled:opacity-50"
-                      >
-                        {isClosingThis ? 'Chiusura...' : 'Conferma Chiusura'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {isDebriefExpanded && (
-                  <MissionDebriefingPanel
-                    canCompile={canCompileDebrief}
-                    isAdmin={isAdmin}
-                    mission={mission}
-                    onAuditUpdated={onAuditUpdated}
-                    onDebriefingSaved={handleDebriefingSaved}
-                    operatorLabel={formatOperatorLabel(mission.assigned_operator_id)}
-                    userEmail={userEmail}
-                  />
-                )}
-
-                {isBriefExpanded && (
-                  <ExecutiveBriefPanel
-                    brief={brief}
-                    isLockedClosed={isClosed && !isAdmin}
-                    mission={mission}
-                    onAuditUpdated={onAuditUpdated}
-                    onBriefSaved={handleBriefSaved}
-                    operatorLabel={formatOperatorLabel(mission.assigned_operator_id)}
-                    risk={risk}
-                    userEmail={userEmail}
-                    userId={userId}
-                  />
-                )}
-
-                {isRiskExpanded && (
-                  <MissionRiskPanel
-                    assignedVehicle={mission.assigned_vehicle}
-                    buildMapsRouteUrl={buildMapsRouteUrl}
-                    clientVip={mission.client_vip}
-                    dropoffPoint={mission.dropoff_point}
-                    endTime={mission.end_time}
-                    isAdmin={isAdmin}
-                    isAnalyzingAi={isAnalyzingThis}
-                    isLockedClosed={isClosed && !isAdmin}
-                    missionId={mission.id}
-                    notes={mission.notes}
-                    onRunAiAnalysis={() => runAiRouteRiskAnalysis(mission)}
-                    onPrintMission={() => handlePrintMission(mission)}
-                    onRiskSaved={handleRiskSaved}
-                    onAuditUpdated={onAuditUpdated}
-                    operatorLabel={formatOperatorLabel(mission.assigned_operator_id)}
-                    pickupPoint={mission.pickup_point}
-                    resolveMapsUrl={resolveMapsUrl}
-                    risk={risk}
-                    routeLegs={mission.route_legs}
-                    startTime={mission.start_time}
-                    userEmail={userEmail}
-                    userId={userId}
-                  />
-                )}
-              </div>
-            )
-          })
-        ) : (
-          <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
-            {filter === 'registro'
-              ? 'Nessuna missione chiusa presente nel Registro.'
-              : 'Nessuna missione presente per il filtro selezionato.'}
-          </div>
-        )}
-      </div>
     </div>
   )
 }
