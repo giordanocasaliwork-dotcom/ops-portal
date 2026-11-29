@@ -7,40 +7,22 @@ export interface ActionItem {
   id: string
   created_at: string
   title: string
-  owner_name: string
+  assigned_to: string | null
   due_date: string | null
   priority: 'ALTA' | 'MEDIA' | 'BASSA'
   status: 'DA FARE' | 'IN CORSO' | 'COMPLETATO'
   notes: string | null
 }
 
-export interface VendorItem {
-  id: string
-  created_at: string
-  name: string
-  category: string
-  city_area: string | null
-  contact_info: string | null
-  reliability_notes: string | null
-}
-
-export interface ExpenseLogItem {
+export interface ExpenseLog {
   id: string
   created_at: string
   expense_date: string
-  description: string
   category: string
+  description: string
   amount: number
-  mission_ref: string | null
-  reimbursement_status: 'DA RENDICONTARE' | 'INVIATO' | 'RIMBORSATO'
-}
-
-interface TeamMemberOption {
-  id: string
-  email: string
-  full_name: string | null
-  callsign: string | null
-  role: string | null
+  reimbursement_status: 'DA RENDICONTARE' | 'RIMBORSATA' | 'AZIENDALE'
+  notes: string | null
 }
 
 interface OperationsControlProps {
@@ -55,365 +37,227 @@ export default function OperationsControl({
   onAuditUpdated,
 }: OperationsControlProps) {
   const supabase = useMemo(() => createClient(), [])
-
-  const actionFormRef = useRef<HTMLFormElement | null>(null)
-  const vendorFormRef = useRef<HTMLFormElement | null>(null)
+  const taskFormRef = useRef<HTMLFormElement | null>(null)
   const expenseFormRef = useRef<HTMLFormElement | null>(null)
 
-  const [activeTab, setActiveTab] = useState<'actions' | 'vendors' | 'expenses'>('actions')
+  const [isPanelOpen, setIsPanelOpen] = useState(true)
+  const [activeTab, setActiveTab] = useState<'tasks' | 'expenses'>('tasks')
+  const [tasks, setTasks] = useState<ActionItem[]>([])
+  const [expenses, setExpenses] = useState<ExpenseLog[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [teamMembers, setTeamMembers] = useState<TeamMemberOption[]>([])
-  const [actions, setActions] = useState<ActionItem[]>([])
-  const [vendors, setVendors] = useState<VendorItem[]>([])
-  const [expenses, setExpenses] = useState<ExpenseLogItem[]>([])
-
-  const [actionFilter, setActionFilter] = useState<'ATTIVI' | 'TUTTI' | 'COMPLETATO'>('ATTIVI')
-  const [showActionForm, setShowActionForm] = useState(false)
-  const [editingActionId, setEditingActionId] = useState<string | null>(null)
-  const [copiedActions, setCopiedActions] = useState(false)
-  const [actionTitle, setActionTitle] = useState('')
-  const [actionOwner, setActionOwner] = useState('')
-  const [actionDueDate, setActionDueDate] = useState('')
-  const [actionPriority, setActionPriority] = useState<'ALTA' | 'MEDIA' | 'BASSA'>('MEDIA')
-  const [actionNotes, setActionNotes] = useState('')
-
-  const [vendorSearch, setVendorSearch] = useState('')
-  const [vendorCategoryFilter, setVendorCategoryFilter] = useState('TUTTE')
-  const [showVendorForm, setShowVendorForm] = useState(false)
-  const [editingVendorId, setEditingVendorId] = useState<string | null>(null)
-  const [vendorName, setVendorName] = useState('')
-  const [vendorCategory, setVendorCategory] = useState('NCC / Transfer')
-  const [vendorCity, setVendorCity] = useState('')
-  const [vendorContact, setVendorContact] = useState('')
-  const [vendorNotes, setVendorNotes] = useState('')
+  const [taskStatusFilter, setTaskStatusFilter] = useState<
+    'ATTIVI' | 'DA FARE' | 'IN CORSO' | 'COMPLETATO' | 'TUTTI'
+  >('ATTIVI')
+  const [taskSearch, setTaskSearch] = useState('')
+  const [showTaskForm, setShowTaskForm] = useState(false)
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
+  const [taskTitle, setTaskTitle] = useState('')
+  const [taskAssignedTo, setTaskAssignedTo] = useState('')
+  const [taskDueDate, setTaskDueDate] = useState('')
+  const [taskPriority, setTaskPriority] = useState<'ALTA' | 'MEDIA' | 'BASSA'>('MEDIA')
+  const [taskStatus, setTaskStatus] = useState<'DA FARE' | 'IN CORSO' | 'COMPLETATO'>('DA FARE')
+  const [taskNotes, setTaskNotes] = useState('')
 
   const [expenseFilter, setExpenseFilter] = useState<
-    'TUTTE' | 'DA RENDICONTARE' | 'INVIATO' | 'RIMBORSATO'
+    'TUTTE' | 'DA RENDICONTARE' | 'RIMBORSATA' | 'AZIENDALE'
   >('TUTTE')
   const [showExpenseForm, setShowExpenseForm] = useState(false)
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null)
-  const [copiedExpenses, setCopiedExpenses] = useState(false)
   const [expenseDate, setExpenseDate] = useState(() => new Date().toISOString().slice(0, 10))
-  const [expenseDesc, setExpenseDesc] = useState('')
-  const [expenseCategory, setExpenseCategory] = useState('Trasporti / NCC')
+  const [expenseCategory, setExpenseCategory] = useState('Carburante / Pedaggi')
+  const [expenseDescription, setExpenseDescription] = useState('')
   const [expenseAmount, setExpenseAmount] = useState('')
-  const [expenseMissionRef, setExpenseMissionRef] = useState('')
+  const [expenseReimbursement, setExpenseReimbursement] = useState<
+    'DA RENDICONTARE' | 'RIMBORSATA' | 'AZIENDALE'
+  >('DA RENDICONTARE')
+  const [expenseNotes, setExpenseNotes] = useState('')
 
-  const toLocalInputFormat = (isoString: string) => {
-    const d = new Date(isoString)
-    if (Number.isNaN(d.getTime())) return ''
-    const pad = (n: number) => String(n).padStart(2, '0')
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-      d.getHours()
-    )}:${pad(d.getMinutes())}`
-  }
-
-  const formatMemberLabel = (m: TeamMemberOption) => {
-    const baseName = m.full_name || m.email
-    return m.callsign ? `[${m.callsign}] ${baseName}` : baseName
-  }
-
-  const loadAllOperations = useCallback(async () => {
-    const [actionsRes, profilesRes] = await Promise.all([
-      supabase
-        .from('action_items')
-        .select('*')
-        .order('due_date', { ascending: true, nullsFirst: false }),
-      supabase
-        .from('profiles')
-        .select('id, email, full_name, callsign, role')
-        .eq('is_active', true)
-        .order('callsign', { ascending: true }),
-    ])
-
-    if (actionsRes.data) setActions(actionsRes.data)
-    if (profilesRes.data) {
-      const assignable = (profilesRes.data as TeamMemberOption[]).filter(
-        (p) => String(p.role || '').trim().toLowerCase() !== 'executive'
-      )
-      setTeamMembers(assignable)
-    }
+  const loadOperationsData = useCallback(async () => {
+    const tasksPromise = supabase
+      .from('action_items')
+      .select('*')
+      .order('created_at', { ascending: false })
 
     if (isAdmin) {
-      const [vendorsRes, expensesRes] = await Promise.all([
-        supabase.from('vendors').select('*').order('name', { ascending: true }),
-        supabase.from('expense_logs').select('*').order('expense_date', { ascending: false }),
+      const [tasksRes, expRes] = await Promise.all([
+        tasksPromise,
+        supabase
+          .from('expense_logs')
+          .select('*')
+          .order('expense_date', { ascending: false }),
       ])
-      if (vendorsRes.data) setVendors(vendorsRes.data)
-      if (expensesRes.data) setExpenses(expensesRes.data)
+
+      if (tasksRes.data) setTasks(tasksRes.data as ActionItem[])
+      if (expRes.data) setExpenses(expRes.data as ExpenseLog[])
+    } else {
+      const tasksRes = await tasksPromise
+      if (tasksRes.data) setTasks(tasksRes.data as ActionItem[])
     }
   }, [supabase, isAdmin])
 
   useEffect(() => {
-    loadAllOperations()
-  }, [loadAllOperations])
+    loadOperationsData()
+  }, [loadOperationsData])
 
   useEffect(() => {
-    if (!isAdmin && activeTab !== 'actions') {
-      setActiveTab('actions')
+    if (!isAdmin && activeTab !== 'tasks') {
+      setActiveTab('tasks')
     }
   }, [isAdmin, activeTab])
 
-  const resetActionForm = () => {
-    setEditingActionId(null)
-    setActionTitle('')
-    setActionOwner('')
-    setActionDueDate('')
-    setActionPriority('MEDIA')
-    setActionNotes('')
-    setShowActionForm(false)
+  const resetTaskForm = () => {
+    setEditingTaskId(null)
+    setTaskTitle('')
+    setTaskAssignedTo('')
+    setTaskDueDate('')
+    setTaskPriority('MEDIA')
+    setTaskStatus('DA FARE')
+    setTaskNotes('')
+    setShowTaskForm(false)
   }
 
-  const handleEditAction = (item: ActionItem) => {
+  const handleEditTask = (task: ActionItem) => {
     setError(null)
-    setEditingActionId(item.id)
-    setActionTitle(item.title)
-    setActionOwner(item.owner_name)
-    setActionDueDate(item.due_date ? toLocalInputFormat(item.due_date) : '')
-    setActionPriority(item.priority)
-    setActionNotes(item.notes || '')
-    setShowActionForm(true)
+    setEditingTaskId(task.id)
+    setTaskTitle(task.title)
+    setTaskAssignedTo(task.assigned_to || '')
+    setTaskDueDate(task.due_date ? String(task.due_date).slice(0, 10) : '')
+    setTaskPriority(task.priority || 'MEDIA')
+    setTaskStatus(task.status || 'DA FARE')
+    setTaskNotes(task.notes || '')
+    setShowTaskForm(true)
     setTimeout(() => {
-      actionFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      taskFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     }, 50)
   }
 
-  const handleSaveAction = async (e: React.FormEvent) => {
+  const handleSaveTask = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError(null)
 
     try {
       const payload = {
-        title: actionTitle.trim(),
-        owner_name: actionOwner.trim(),
-        due_date: actionDueDate ? new Date(actionDueDate).toISOString() : null,
-        priority: actionPriority,
-        notes: actionNotes.trim() || null,
+        title: taskTitle.trim(),
+        assigned_to: taskAssignedTo.trim() || null,
+        due_date: taskDueDate || null,
+        priority: taskPriority,
+        status: taskStatus,
+        notes: taskNotes.trim() || null,
       }
 
-      if (editingActionId) {
+      if (editingTaskId) {
         const { error: updErr } = await supabase
           .from('action_items')
           .update(payload)
-          .eq('id', editingActionId)
+          .eq('id', editingTaskId)
 
         if (updErr) throw updErr
 
         await supabase.from('audit_logs').insert([
           {
             user_email: userEmail,
-            action: `DELEGA_UPDATE: ${actionTitle.trim()} -> ${actionOwner.trim()} [${actionPriority}]`,
+            action: `TASK_UPDATE: ${taskTitle.trim()} [${taskPriority}]`,
             status: 'SUCCESS',
           },
         ])
       } else {
-        const { error: insErr } = await supabase.from('action_items').insert([
-          {
-            ...payload,
-            status: 'DA FARE',
-          },
-        ])
+        const { error: insErr } = await supabase.from('action_items').insert([payload])
 
         if (insErr) throw insErr
 
         await supabase.from('audit_logs').insert([
           {
             user_email: userEmail,
-            action: `DELEGA_ADD: ${actionTitle.trim()} -> ${actionOwner.trim()} [${actionPriority}]`,
+            action: `TASK_DELEGATE: ${taskTitle.trim()} [${taskPriority}]`,
             status: 'SUCCESS',
           },
         ])
       }
 
-      resetActionForm()
-      await loadAllOperations()
+      resetTaskForm()
+      await loadOperationsData()
       if (onAuditUpdated) onAuditUpdated()
     } catch (err: any) {
-      setError(err.message || 'Errore salvataggio delega/task.')
+      setError(err.message || 'Errore salvataggio delega / task operativo.')
     } finally {
       setLoading(false)
     }
   }
 
-  const handleActionStatusChange = async (
-    item: ActionItem,
-    newStatus: 'DA FARE' | 'IN CORSO' | 'COMPLETATO'
+  const handleTaskStatusChange = async (
+    task: ActionItem,
+    newStatus: ActionItem['status']
   ) => {
     const { error: updErr } = await supabase
       .from('action_items')
       .update({ status: newStatus })
-      .eq('id', item.id)
+      .eq('id', task.id)
 
     if (updErr) {
-      setError('Impossibile aggiornare lo stato della delega.')
+      setError('Impossibile aggiornare lo stato del task.')
       return
     }
 
     await supabase.from('audit_logs').insert([
       {
         user_email: userEmail,
-        action: `DELEGA_STATUS: ${item.title} -> ${newStatus}`,
+        action: `TASK_STATUS: ${task.title} -> ${newStatus}`,
         status: 'SUCCESS',
       },
     ])
 
-    await loadAllOperations()
+    await loadOperationsData()
     if (onAuditUpdated) onAuditUpdated()
   }
 
-  const handleDeleteAction = async (item: ActionItem) => {
-    const { error: delErr } = await supabase.from('action_items').delete().eq('id', item.id)
+  const handleDeleteTask = async (task: ActionItem) => {
+    const { error: delErr } = await supabase
+      .from('action_items')
+      .delete()
+      .eq('id', task.id)
+
     if (delErr) {
-      setError('Errore eliminazione delega.')
+      setError('Errore eliminazione delega / task.')
       return
     }
-    if (editingActionId === item.id) {
-      resetActionForm()
-    }
-    await loadAllOperations()
-  }
 
-  const handleCopyActionsReport = async () => {
-    const activeList = actions.filter((a) => a.status !== 'COMPLETATO')
-    const lines = [
-      'REPORT DELEGHE & FOLLOW-UP DIREZIONE',
-      '--------------------------------------------------',
-      ...(activeList.length === 0
-        ? ['Nessuna delega aperta in sospeso.']
-        : activeList.map((a, i) => {
-            const dueStr = a.due_date
-              ? new Date(a.due_date).toLocaleString('it-IT', {
-                  day: '2-digit',
-                  month: '2-digit',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })
-              : 'Nessuna scadenza'
-            return `${i + 1}. [${a.priority}] ${a.title} | Ref: ${a.owner_name} | Scad: ${dueStr} (${a.status})`
-          })),
-    ]
+    if (editingTaskId === task.id) resetTaskForm()
 
-    try {
-      await navigator.clipboard.writeText(lines.join('\n'))
-      setCopiedActions(true)
-      setTimeout(() => setCopiedActions(false), 2500)
-    } catch {
-      setError('Impossibile copiare il report deleghe.')
-    }
-  }
+    await supabase.from('audit_logs').insert([
+      {
+        user_email: userEmail,
+        action: `TASK_DELETE: ${task.title}`,
+        status: 'SUCCESS',
+      },
+    ])
 
-  const resetVendorForm = () => {
-    setEditingVendorId(null)
-    setVendorName('')
-    setVendorCategory('NCC / Transfer')
-    setVendorCity('')
-    setVendorContact('')
-    setVendorNotes('')
-    setShowVendorForm(false)
-  }
-
-  const handleEditVendor = (vendor: VendorItem) => {
-    setError(null)
-    setEditingVendorId(vendor.id)
-    setVendorName(vendor.name)
-    setVendorCategory(vendor.category || 'NCC / Transfer')
-    setVendorCity(vendor.city_area || '')
-    setVendorContact(vendor.contact_info || '')
-    setVendorNotes(vendor.reliability_notes || '')
-    setShowVendorForm(true)
-    setTimeout(() => {
-      vendorFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    }, 50)
-  }
-
-  const handleSaveVendor = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!isAdmin) return
-    setLoading(true)
-    setError(null)
-
-    try {
-      const payload = {
-        name: vendorName.trim(),
-        category: vendorCategory,
-        city_area: vendorCity.trim() || null,
-        contact_info: vendorContact.trim() || null,
-        reliability_notes: vendorNotes.trim() || null,
-      }
-
-      if (editingVendorId) {
-        const { error: updErr } = await supabase
-          .from('vendors')
-          .update(payload)
-          .eq('id', editingVendorId)
-
-        if (updErr) throw updErr
-
-        await supabase.from('audit_logs').insert([
-          {
-            user_email: userEmail,
-            action: `VENDOR_UPDATE: ${vendorName.trim()} (${vendorCategory})`,
-            status: 'SUCCESS',
-          },
-        ])
-      } else {
-        const { error: insErr } = await supabase.from('vendors').insert([payload])
-
-        if (insErr) throw insErr
-
-        await supabase.from('audit_logs').insert([
-          {
-            user_email: userEmail,
-            action: `VENDOR_ADD: ${vendorName.trim()} (${vendorCategory})`,
-            status: 'SUCCESS',
-          },
-        ])
-      }
-
-      resetVendorForm()
-      await loadAllOperations()
-      if (onAuditUpdated) onAuditUpdated()
-    } catch (err: any) {
-      setError(err.message || 'Errore salvataggio fornitore.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleDeleteVendor = async (vendor: VendorItem) => {
-    if (!isAdmin) return
-    const { error: delErr } = await supabase.from('vendors').delete().eq('id', vendor.id)
-    if (delErr) {
-      setError('Errore rimozione fornitore.')
-      return
-    }
-    if (editingVendorId === vendor.id) {
-      resetVendorForm()
-    }
-    await loadAllOperations()
+    await loadOperationsData()
+    if (onAuditUpdated) onAuditUpdated()
   }
 
   const resetExpenseForm = () => {
     setEditingExpenseId(null)
     setExpenseDate(new Date().toISOString().slice(0, 10))
-    setExpenseDesc('')
-    setExpenseCategory('Trasporti / NCC')
+    setExpenseCategory('Carburante / Pedaggi')
+    setExpenseDescription('')
     setExpenseAmount('')
-    setExpenseMissionRef('')
+    setExpenseReimbursement('DA RENDICONTARE')
+    setExpenseNotes('')
     setShowExpenseForm(false)
   }
 
-  const handleEditExpense = (exp: ExpenseLogItem) => {
+  const handleEditExpense = (exp: ExpenseLog) => {
     setError(null)
     setEditingExpenseId(exp.id)
-    setExpenseDate(exp.expense_date ? exp.expense_date.slice(0, 10) : new Date().toISOString().slice(0, 10))
-    setExpenseDesc(exp.description)
-    setExpenseCategory(exp.category || 'Trasporti / NCC')
-    setExpenseAmount(String(exp.amount))
-    setExpenseMissionRef(exp.mission_ref || '')
+    setExpenseDate(exp.expense_date ? String(exp.expense_date).slice(0, 10) : new Date().toISOString().slice(0, 10))
+    setExpenseCategory(exp.category || 'Carburante / Pedaggi')
+    setExpenseDescription(exp.description)
+    setExpenseAmount(String(exp.amount ?? ''))
+    setExpenseReimbursement(exp.reimbursement_status || 'DA RENDICONTARE')
+    setExpenseNotes(exp.notes || '')
     setShowExpenseForm(true)
     setTimeout(() => {
       expenseFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
@@ -427,17 +271,18 @@ export default function OperationsControl({
     setError(null)
 
     try {
-      const parsedAmount = parseFloat(expenseAmount.replace(',', '.'))
-      if (isNaN(parsedAmount) || parsedAmount < 0) {
-        throw new Error('Inserisci un importo numerico valido.')
+      const parsedAmount = Number(String(expenseAmount).replace(',', '.'))
+      if (Number.isNaN(parsedAmount) || parsedAmount < 0) {
+        throw new Error('Inserisci un importo valido in Euro.')
       }
 
       const payload = {
         expense_date: expenseDate,
-        description: expenseDesc.trim(),
         category: expenseCategory,
+        description: expenseDescription.trim(),
         amount: parsedAmount,
-        mission_ref: expenseMissionRef.trim() || null,
+        reimbursement_status: expenseReimbursement,
+        notes: expenseNotes.trim() || null,
       }
 
       if (editingExpenseId) {
@@ -451,42 +296,37 @@ export default function OperationsControl({
         await supabase.from('audit_logs').insert([
           {
             user_email: userEmail,
-            action: `EXPENSE_UPDATE: ${expenseDesc.trim()} (EUR ${parsedAmount.toFixed(2)})`,
+            action: `EXPENSE_UPDATE: ${expenseDescription.trim()} (€ ${parsedAmount.toFixed(2)})`,
             status: 'SUCCESS',
           },
         ])
       } else {
-        const { error: insErr } = await supabase.from('expense_logs').insert([
-          {
-            ...payload,
-            reimbursement_status: 'DA RENDICONTARE',
-          },
-        ])
+        const { error: insErr } = await supabase.from('expense_logs').insert([payload])
 
         if (insErr) throw insErr
 
         await supabase.from('audit_logs').insert([
           {
             user_email: userEmail,
-            action: `EXPENSE_ADD: ${expenseDesc.trim()} (EUR ${parsedAmount.toFixed(2)})`,
+            action: `EXPENSE_ADD: ${expenseDescription.trim()} (€ ${parsedAmount.toFixed(2)})`,
             status: 'SUCCESS',
           },
         ])
       }
 
       resetExpenseForm()
-      await loadAllOperations()
+      await loadOperationsData()
       if (onAuditUpdated) onAuditUpdated()
     } catch (err: any) {
-      setError(err.message || 'Errore salvataggio spesa.')
+      setError(err.message || 'Errore salvataggio voce nota spese.')
     } finally {
       setLoading(false)
     }
   }
 
   const handleExpenseStatusChange = async (
-    exp: ExpenseLogItem,
-    newStatus: 'DA RENDICONTARE' | 'INVIATO' | 'RIMBORSATO'
+    exp: ExpenseLog,
+    newStatus: ExpenseLog['reimbursement_status']
   ) => {
     if (!isAdmin) return
     const { error: updErr } = await supabase
@@ -507,61 +347,50 @@ export default function OperationsControl({
       },
     ])
 
-    await loadAllOperations()
+    await loadOperationsData()
     if (onAuditUpdated) onAuditUpdated()
   }
 
-  const handleDeleteExpense = async (exp: ExpenseLogItem) => {
+  const handleDeleteExpense = async (exp: ExpenseLog) => {
     if (!isAdmin) return
-    const { error: delErr } = await supabase.from('expense_logs').delete().eq('id', exp.id)
+    const { error: delErr } = await supabase
+      .from('expense_logs')
+      .delete()
+      .eq('id', exp.id)
+
     if (delErr) {
-      setError('Errore eliminazione voce spesa.')
+      setError('Errore eliminazione voce di spesa.')
       return
     }
-    if (editingExpenseId === exp.id) {
-      resetExpenseForm()
-    }
-    await loadAllOperations()
+
+    if (editingExpenseId === exp.id) resetExpenseForm()
+
+    await supabase.from('audit_logs').insert([
+      {
+        user_email: userEmail,
+        action: `EXPENSE_DELETE: ${exp.description}`,
+        status: 'SUCCESS',
+      },
+    ])
+
+    await loadOperationsData()
+    if (onAuditUpdated) onAuditUpdated()
   }
 
-  const handleCopyExpenseReport = async () => {
-    const targetList = filteredExpenses
-    const totalSum = targetList.reduce((acc, item) => acc + Number(item.amount || 0), 0)
+  const activeTasksCount = tasks.filter((t) => t.status !== 'COMPLETATO').length
 
-    const lines = [
-      `NOTA SPESE DIREZIONE (${expenseFilter})`,
-      '--------------------------------------------------',
-      ...targetList.map((e) => {
-        const d = new Date(e.expense_date).toLocaleDateString('it-IT')
-        const ref = e.mission_ref ? ` [Rif: ${e.mission_ref}]` : ''
-        return `${d} | ${e.category} | ${e.description}${ref} -> EUR ${Number(e.amount).toFixed(2)} (${e.reimbursement_status})`
-      }),
-      '--------------------------------------------------',
-      `TOTALE SELEZIONE: EUR ${totalSum.toFixed(2)}`,
-    ]
-
-    try {
-      await navigator.clipboard.writeText(lines.join('\n'))
-      setCopiedExpenses(true)
-      setTimeout(() => setCopiedExpenses(false), 2500)
-    } catch {
-      setError('Impossibile copiare la nota spese.')
+  const filteredTasks = tasks.filter((t) => {
+    if (taskStatusFilter === 'ATTIVI' && t.status === 'COMPLETATO') return false
+    if (
+      taskStatusFilter !== 'ATTIVI' &&
+      taskStatusFilter !== 'TUTTI' &&
+      t.status !== taskStatusFilter
+    ) {
+      return false
     }
-  }
-
-  const openActionsCount = actions.filter((a) => a.status !== 'COMPLETATO').length
-
-  const filteredActions = actions.filter((a) => {
-    if (actionFilter === 'ATTIVI') return a.status !== 'COMPLETATO'
-    if (actionFilter === 'COMPLETATO') return a.status === 'COMPLETATO'
-    return true
-  })
-
-  const filteredVendors = vendors.filter((v) => {
-    if (vendorCategoryFilter !== 'TUTTE' && v.category !== vendorCategoryFilter) return false
-    if (!vendorSearch.trim()) return true
-    const q = vendorSearch.toLowerCase()
-    const hay = `${v.name} ${v.category} ${v.city_area || ''} ${v.contact_info || ''} ${v.reliability_notes || ''}`.toLowerCase()
+    if (!taskSearch.trim()) return true
+    const q = taskSearch.toLowerCase()
+    const hay = `${t.title} ${t.assigned_to || ''} ${t.priority} ${t.notes || ''}`.toLowerCase()
     return hay.includes(q)
   })
 
@@ -569,74 +398,80 @@ export default function OperationsControl({
     expenseFilter === 'TUTTE' ? true : e.reimbursement_status === expenseFilter
   )
 
-  const totalPendingExpense = expenses
+  const pendingExpensesTotal = expenses
     .filter((e) => e.reimbursement_status === 'DA RENDICONTARE')
     .reduce((acc, e) => acc + Number(e.amount || 0), 0)
 
-  const totalSubmittedExpense = expenses
-    .filter((e) => e.reimbursement_status === 'INVIATO')
-    .reduce((acc, e) => acc + Number(e.amount || 0), 0)
-
-  const priorityBadge = (p: ActionItem['priority']) => {
-    if (p === 'ALTA') return 'bg-red-950 text-red-300 border-red-700'
-    if (p === 'BASSA') return 'bg-neutral-900 text-neutral-300 border-neutral-700'
-    return 'bg-amber-950/70 text-amber-300 border-amber-700'
+  const priorityBadge = (priority: ActionItem['priority']) => {
+    if (priority === 'ALTA') return 'bg-red-950/90 text-red-300 border-red-600'
+    if (priority === 'MEDIA') return 'bg-amber-950/90 text-amber-300 border-amber-600'
+    return 'bg-sky-950/80 text-sky-300 border-sky-700'
   }
 
-  const expenseBadge = (s: ExpenseLogItem['reimbursement_status']) => {
-    if (s === 'RIMBORSATO') return 'bg-emerald-950/70 text-emerald-300 border-emerald-700'
-    if (s === 'INVIATO') return 'bg-sky-950/70 text-sky-300 border-sky-700'
-    return 'bg-amber-950/70 text-amber-300 border-amber-700'
+  const taskStatusBadge = (status: ActionItem['status']) => {
+    if (status === 'COMPLETATO') return 'bg-emerald-950/80 text-emerald-300 border-emerald-600'
+    if (status === 'IN CORSO') return 'bg-sky-950/80 text-sky-300 border-sky-600'
+    return 'bg-neutral-900 text-neutral-300 border-neutral-700'
+  }
+
+  const reimbursementBadge = (status: ExpenseLog['reimbursement_status']) => {
+    if (status === 'DA RENDICONTARE') return 'bg-amber-950/90 text-amber-300 border-amber-600'
+    if (status === 'RIMBORSATA') return 'bg-emerald-950/90 text-emerald-300 border-emerald-600'
+    return 'bg-sky-950/80 text-sky-300 border-sky-700'
+  }
+
+  const isOverdue = (task: ActionItem) => {
+    if (!task.due_date || task.status === 'COMPLETATO') return false
+    const due = new Date(task.due_date)
+    due.setHours(23, 59, 59, 999)
+    return due.getTime() < Date.now()
   }
 
   return (
-    <div className="bg-neutral-900 border border-neutral-800 border-t-2 border-t-indigo-400 rounded-xl p-4 sm:p-6 shadow-xl space-y-5">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-neutral-800 pb-4">
+    <div
+      className={
+        'bg-neutral-900 border border-neutral-800 border-t-2 border-t-sky-500 rounded-xl p-4 sm:p-6 shadow-xl ' +
+        (isPanelOpen ? 'space-y-5' : '')
+      }
+    >
+      <div
+        className={
+          'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ' +
+          (isPanelOpen ? 'border-b border-neutral-800 pb-4' : '')
+        }
+      >
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/40 text-xs font-bold uppercase">
-              {isAdmin ? 'Chief of Staff' : 'Deleghe Direzione'}
+            <span className="px-2.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/40 text-xs font-bold uppercase">
+              {isAdmin ? 'Control Room' : 'Direzione'}
             </span>
             <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
               {isAdmin
-                ? 'Action Tracker, Fornitori Fidati & Spese Rapide'
-                : 'Deleghe & Assegnazione Compiti al Team'}
+                ? `Deleghe, Task & Nota Spese (${activeTasksCount} attivi)`
+                : `Deleghe & Task Direzione (${activeTasksCount} attivi)`}
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-neutral-400 mt-1">
             {isAdmin
-              ? 'Controllo deleghe e scadenze, rubrica fornitori selezionati e rendicontazione spese'
-              : 'Assegnazione incarichi e task al personale operativo, scadenze e stato avanzamento'}
+              ? 'Assegnazione incarichi direzionali, scadenze prioritarie e rendicontazione spese operative'
+              : 'Assegnazione task e disposizioni dirette al team operativo con tracciamento stato'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('actions')}
-            className={
-              'min-h-[38px] px-3.5 py-2 rounded-lg text-xs sm:text-sm uppercase tracking-wider font-bold border transition ' +
-              (activeTab === 'actions'
-                ? 'bg-indigo-400 text-neutral-950 border-indigo-400'
-                : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
-            }
-          >
-            Deleghe &amp; Task ({openActionsCount})
-          </button>
-
-          {isAdmin && (
+          {isPanelOpen && isAdmin && (
             <>
               <button
                 type="button"
-                onClick={() => setActiveTab('vendors')}
+                onClick={() => setActiveTab('tasks')}
                 className={
                   'min-h-[38px] px-3.5 py-2 rounded-lg text-xs sm:text-sm uppercase tracking-wider font-bold border transition ' +
-                  (activeTab === 'vendors'
-                    ? 'bg-indigo-400 text-neutral-950 border-indigo-400'
+                  (activeTab === 'tasks'
+                    ? 'bg-sky-400 text-neutral-950 border-sky-400'
                     : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
                 }
               >
-                Fornitori ({vendors.length})
+                Deleghe &amp; Task ({activeTasksCount})
               </button>
 
               <button
@@ -645,770 +480,584 @@ export default function OperationsControl({
                 className={
                   'min-h-[38px] px-3.5 py-2 rounded-lg text-xs sm:text-sm uppercase tracking-wider font-bold border transition ' +
                   (activeTab === 'expenses'
-                    ? 'bg-indigo-400 text-neutral-950 border-indigo-400'
+                    ? 'bg-sky-400 text-neutral-950 border-sky-400'
                     : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
                 }
               >
-                Spese ({expenses.length})
+                Nota Spese (&euro; {pendingExpensesTotal.toFixed(2)})
               </button>
             </>
           )}
+
+          <button
+            type="button"
+            onClick={() => setIsPanelOpen(!isPanelOpen)}
+            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
+          >
+            {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
+          </button>
         </div>
       </div>
 
-      {error && (
-        <div className="p-3.5 bg-red-950/50 border border-red-800 text-red-200 text-sm rounded-lg">
-          {error}
-        </div>
-      )}
-
-      {activeTab === 'actions' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              {(['ATTIVI', 'TUTTI', 'COMPLETATO'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setActionFilter(tab)}
-                  className={
-                    'min-h-[36px] px-3 py-1.5 rounded-lg text-xs uppercase border transition ' +
-                    (actionFilter === tab
-                      ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
-                      : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
-                  }
-                >
-                  {tab}
-                </button>
-              ))}
+      {isPanelOpen && (
+        <>
+          {error && (
+            <div className="p-3.5 bg-red-950/50 border border-red-800 text-red-200 text-sm rounded-lg">
+              {error}
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCopyActionsReport}
-                className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-semibold uppercase px-3.5 py-1.5 rounded-lg transition"
-              >
-                {copiedActions ? 'Report Copiato' : 'Copia Report'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (showActionForm) {
-                    resetActionForm()
-                  } else {
-                    setEditingActionId(null)
-                    setShowActionForm(true)
-                  }
-                }}
-                className="min-h-[38px] bg-indigo-400 hover:bg-indigo-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-1.5 rounded-lg transition"
-              >
-                {showActionForm ? 'Chiudi Modulo' : '+ Nuova Delega'}
-              </button>
-            </div>
-          </div>
-
-          {showActionForm && (
-            <form
-              ref={actionFormRef}
-              onSubmit={handleSaveAction}
-              className="p-4 sm:p-5 bg-neutral-950 border border-indigo-400/50 rounded-xl space-y-4 text-sm"
-            >
-              <div className="text-sm uppercase tracking-wider text-indigo-300 font-bold">
-                {editingActionId
-                  ? 'Modifica Incarico / Follow-up Direzione'
-                  : 'Nuovo Incarico / Assegnazione Compito'}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5">
-                <div className="md:col-span-2">
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Oggetto Incarico / Compito Richiesto *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={actionTitle}
-                    onChange={(e) => setActionTitle(e.target.value)}
-                    placeholder="Es. Verifica dotazioni residenza / Conferma slot eliporto"
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Responsabile / Delegato *
-                  </label>
-                  {teamMembers.length > 0 && (
-                    <select
-                      aria-label="Seleziona membro del team"
-                      value={
-                        teamMembers.some((m) => formatMemberLabel(m) === actionOwner)
-                          ? actionOwner
-                          : ''
-                      }
-                      onChange={(e) => {
-                        if (e.target.value) setActionOwner(e.target.value)
-                      }}
-                      className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-indigo-200"
-                    >
-                      <option value="">-- Seleziona membro team --</option>
-                      {teamMembers.map((m) => {
-                        const label = formatMemberLabel(m)
-                        return (
-                          <option key={m.id} value={label}>
-                            {label}
-                          </option>
-                        )
-                      })}
-                    </select>
-                  )}
-                  <input
-                    type="text"
-                    required
-                    value={actionOwner}
-                    onChange={(e) => setActionOwner(e.target.value)}
-                    placeholder="Operatore, Admin o collaboratore esterno"
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Priorita
-                  </label>
-                  <select
-                    value={actionPriority}
-                    onChange={(e) =>
-                      setActionPriority(e.target.value as 'ALTA' | 'MEDIA' | 'BASSA')
-                    }
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  >
-                    <option value="ALTA">ALTA (Urgente)</option>
-                    <option value="MEDIA">MEDIA (Ordinaria)</option>
-                    <option value="BASSA">BASSA (Monitoraggio)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Scadenza (Deadline)
-                  </label>
-                  <input
-                    type="datetime-local"
-                    value={actionDueDate}
-                    onChange={(e) => setActionDueDate(e.target.value)}
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  />
-                </div>
-
-                <div className="md:col-span-3">
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Note Operative / Istruzioni
-                  </label>
-                  <input
-                    type="text"
-                    value={actionNotes}
-                    onChange={(e) => setActionNotes(e.target.value)}
-                    placeholder="Dettagli aggiuntivi, tempistiche o stato avanzamento"
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={resetActionForm}
-                  className="min-h-[40px] bg-neutral-900 text-neutral-300 border border-neutral-700 text-xs sm:text-sm uppercase px-4 py-2 rounded-lg font-semibold"
-                >
-                  Annulla
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="min-h-[40px] bg-indigo-400 hover:bg-indigo-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
-                >
-                  {loading
-                    ? 'Salvataggio...'
-                    : editingActionId
-                    ? 'Aggiorna Delega'
-                    : 'Assegna Delega'}
-                </button>
-              </div>
-            </form>
           )}
 
-          {filteredActions.length > 0 ? (
-            <div className="space-y-3 text-sm">
-              {filteredActions.map((item) => {
-                const isOverdue =
-                  item.due_date &&
-                  item.status !== 'COMPLETATO' &&
-                  new Date(item.due_date).getTime() < Date.now()
+          {activeTab === 'tasks' && (
+            <div className="space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={taskSearch}
+                    onChange={(e) => setTaskSearch(e.target.value)}
+                    placeholder="Cerca delega, incaricato, note..."
+                    className="bg-neutral-950 border border-neutral-700 rounded-lg px-3.5 py-2 text-base sm:text-sm text-white w-full sm:w-60 focus:outline-none focus:border-sky-400"
+                  />
 
-                return (
-                  <div
-                    key={item.id}
-                    className={
-                      'bg-neutral-950 border rounded-xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 ' +
-                      (isOverdue ? 'border-red-700/90' : 'border-neutral-800')
-                    }
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-md border text-xs font-bold uppercase ${priorityBadge(
-                            item.priority
-                          )}`}
-                        >
-                          {item.priority}
-                        </span>
-                        <span className="px-2.5 py-0.5 rounded-md bg-neutral-900 border border-neutral-800 text-xs text-indigo-300 font-semibold">
-                          Ref: {item.owner_name}
-                        </span>
-                        {item.due_date && (
-                          <span
-                            className={
-                              'text-xs font-mono ' +
-                              (isOverdue ? 'text-red-400 font-bold' : 'text-neutral-300')
-                            }
-                          >
-                            Scad:{' '}
-                            {new Date(item.due_date).toLocaleString('it-IT', {
-                              day: '2-digit',
-                              month: '2-digit',
-                              year: '2-digit',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                            {isOverdue ? ' (SCADUTA)' : ''}
-                          </span>
-                        )}
-                      </div>
-
-                      <div
+                  {(['ATTIVI', 'DA FARE', 'IN CORSO', 'COMPLETATO', 'TUTTI'] as const).map(
+                    (st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setTaskStatusFilter(st)}
                         className={
-                          'text-base font-bold ' +
-                          (item.status === 'COMPLETATO'
-                            ? 'line-through text-neutral-500'
-                            : 'text-white')
+                          'min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs uppercase border transition ' +
+                          (taskStatusFilter === st
+                            ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
+                            : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
                         }
                       >
-                        {item.title}
-                      </div>
+                        {st}
+                      </button>
+                    )
+                  )}
+                </div>
 
-                      {item.notes && (
-                        <div className="text-neutral-300 italic text-sm">{item.notes}</div>
-                      )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showTaskForm) {
+                      resetTaskForm()
+                    } else {
+                      setEditingTaskId(null)
+                      setShowTaskForm(true)
+                    }
+                  }}
+                  className="min-h-[40px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition self-start md:self-auto shrink-0"
+                >
+                  {showTaskForm ? 'Chiudi Modulo' : '+ Nuova Delega / Task'}
+                </button>
+              </div>
+
+              {showTaskForm && (
+                <form
+                  ref={taskFormRef}
+                  onSubmit={handleSaveTask}
+                  className="p-4 sm:p-5 bg-neutral-950 border border-sky-500/50 rounded-xl space-y-4 text-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-sm uppercase tracking-wider text-sky-400 font-bold">
+                      {editingTaskId
+                        ? 'Modifica Delega / Task Operativo'
+                        : 'Nuova Delega / Disposizione Direzione'}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={resetTaskForm}
+                      className="min-h-[34px] bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-700 text-xs font-semibold uppercase px-3 py-1 rounded-lg"
+                    >
+                      Chiudi Modulo
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                    <div className="md:col-span-2">
+                      <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                        Oggetto Delega / Task *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={taskTitle}
+                        onChange={(e) => setTaskTitle(e.target.value)}
+                        placeholder="Es. Verificare pass ZTL e accredito reception HQ-EUR"
+                        className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                      />
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 self-start lg:self-center shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleEditAction(item)}
-                        className="min-h-[38px] bg-neutral-900 hover:bg-neutral-800 text-neutral-100 border border-neutral-700 text-xs font-semibold uppercase px-3 py-1.5 rounded-lg transition"
-                      >
-                        Modifica
-                      </button>
+                    <div>
+                      <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                        Incaricato / Referente
+                      </label>
+                      <input
+                        type="text"
+                        value={taskAssignedTo}
+                        onChange={(e) => setTaskAssignedTo(e.target.value)}
+                        placeholder="Es. Team Sicurezza / Callsign / Nome"
+                        className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                      />
+                    </div>
 
+                    <div>
+                      <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                        Priorita *
+                      </label>
                       <select
-                        aria-label="Stato delega"
-                        value={item.status}
+                        value={taskPriority}
                         onChange={(e) =>
-                          handleActionStatusChange(
-                            item,
+                          setTaskPriority(e.target.value as 'ALTA' | 'MEDIA' | 'BASSA')
+                        }
+                        className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                      >
+                        <option value="ALTA">ALTA (Urgente)</option>
+                        <option value="MEDIA">MEDIA (Ordinaria)</option>
+                        <option value="BASSA">BASSA (Programmata)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                        Scadenza (Opzionale)
+                      </label>
+                      <input
+                        type="date"
+                        value={taskDueDate}
+                        onChange={(e) => setTaskDueDate(e.target.value)}
+                        className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                        Stato Avanzamento
+                      </label>
+                      <select
+                        value={taskStatus}
+                        onChange={(e) =>
+                          setTaskStatus(
                             e.target.value as 'DA FARE' | 'IN CORSO' | 'COMPLETATO'
                           )
                         }
-                        className="min-h-[38px] bg-neutral-900 border border-neutral-700 text-neutral-100 text-xs font-semibold uppercase rounded-lg px-3 py-1.5"
+                        className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
                       >
-                        <option value="DA FARE">Da Fare</option>
-                        <option value="IN CORSO">In Corso</option>
-                        <option value="COMPLETATO">Completato</option>
+                        <option value="DA FARE">DA FARE</option>
+                        <option value="IN CORSO">IN CORSO</option>
+                        <option value="COMPLETATO">COMPLETATO</option>
                       </select>
+                    </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteAction(item)}
-                        className="min-h-[38px] bg-neutral-900 hover:bg-red-950/70 text-neutral-400 hover:text-red-300 border border-neutral-800 hover:border-red-800 text-xs font-semibold uppercase px-3 py-1.5 rounded-lg transition"
-                      >
-                        Elimina
-                      </button>
+                    <div className="md:col-span-3">
+                      <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                        Istruzioni &amp; Dettagli Operativi
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={taskNotes}
+                        onChange={(e) => setTaskNotes(e.target.value)}
+                        placeholder="Eventuali specifiche, contatti di riferimento o riscontri richiesti"
+                        className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                      />
                     </div>
                   </div>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
-              Nessuna delega o task presente per questo filtro.
-            </div>
-          )}
-        </div>
-      )}
 
-      {isAdmin && activeTab === 'vendors' && (
-        <div className="space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <input
-                type="text"
-                value={vendorSearch}
-                onChange={(e) => setVendorSearch(e.target.value)}
-                placeholder="Cerca fornitore, citta, contatto..."
-                className="bg-neutral-950 border border-neutral-700 rounded-lg px-3.5 py-2 text-base sm:text-sm text-white w-full sm:w-64 focus:outline-none focus:border-indigo-400"
-              />
-
-              <select
-                value={vendorCategoryFilter}
-                onChange={(e) => setVendorCategoryFilter(e.target.value)}
-                className="min-h-[38px] bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2 text-base sm:text-sm text-neutral-100"
-              >
-                <option value="TUTTE">Tutte le categorie</option>
-                <option value="NCC / Transfer">NCC / Transfer</option>
-                <option value="Aviazione / Charter">Aviazione / Charter</option>
-                <option value="Hotel & Hospitality">Hotel &amp; Hospitality</option>
-                <option value="Ristorazione Riservata">Ristorazione Riservata</option>
-                <option value="Sicurezza / Supporto">Sicurezza / Supporto</option>
-                <option value="Corrieri / Logistica">Corrieri / Logistica</option>
-              </select>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (showVendorForm) {
-                  resetVendorForm()
-                } else {
-                  setEditingVendorId(null)
-                  setShowVendorForm(true)
-                }
-              }}
-              className="min-h-[40px] bg-indigo-400 hover:bg-indigo-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition self-start md:self-auto"
-            >
-              {showVendorForm ? 'Chiudi Modulo' : '+ Nuovo Fornitore'}
-            </button>
-          </div>
-
-          {showVendorForm && (
-            <form
-              ref={vendorFormRef}
-              onSubmit={handleSaveVendor}
-              className="p-4 sm:p-5 bg-neutral-950 border border-indigo-400/50 rounded-xl space-y-4 text-sm"
-            >
-              <div className="text-sm uppercase tracking-wider text-indigo-300 font-bold">
-                {editingVendorId
-                  ? 'Modifica Fornitore Selezionato'
-                  : 'Registrazione Fornitore Selezionato'}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                <div>
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Denominazione Fornitore *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={vendorName}
-                    onChange={(e) => setVendorName(e.target.value)}
-                    placeholder="Es. Executive Limousine Roma"
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Categoria Servizio
-                  </label>
-                  <select
-                    value={vendorCategory}
-                    onChange={(e) => setVendorCategory(e.target.value)}
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  >
-                    <option value="NCC / Transfer">NCC / Transfer</option>
-                    <option value="Aviazione / Charter">Aviazione / Charter</option>
-                    <option value="Hotel & Hospitality">Hotel &amp; Hospitality</option>
-                    <option value="Ristorazione Riservata">Ristorazione Riservata</option>
-                    <option value="Sicurezza / Supporto">Sicurezza / Supporto</option>
-                    <option value="Corrieri / Logistica">Corrieri / Logistica</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Citta / Area Operativa
-                  </label>
-                  <input
-                    type="text"
-                    value={vendorCity}
-                    onChange={(e) => setVendorCity(e.target.value)}
-                    placeholder="Es. Roma EUR / FCO / Milano"
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Referente Diretto &amp; Recapito H24
-                  </label>
-                  <input
-                    type="text"
-                    value={vendorContact}
-                    onChange={(e) => setVendorContact(e.target.value)}
-                    placeholder="Nome referente, telefono diretto, email"
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Note Affidabilita, Tariffe &amp; Standard
-                  </label>
-                  <input
-                    type="text"
-                    value={vendorNotes}
-                    onChange={(e) => setVendorNotes(e.target.value)}
-                    placeholder="Es. Disponibilita H24, sala privata sul retro, fatturazione diretta"
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={resetVendorForm}
-                  className="min-h-[40px] bg-neutral-900 text-neutral-300 border border-neutral-700 text-xs sm:text-sm uppercase px-4 py-2 rounded-lg font-semibold"
-                >
-                  Annulla
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="min-h-[40px] bg-indigo-400 hover:bg-indigo-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
-                >
-                  {loading
-                    ? 'Salvataggio...'
-                    : editingVendorId
-                    ? 'Aggiorna Fornitore'
-                    : 'Salva Fornitore'}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {filteredVendors.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-sm">
-              {filteredVendors.map((v) => (
-                <div
-                  key={v.id}
-                  className="bg-neutral-950 border border-neutral-800 rounded-xl p-4 flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/40 text-xs font-bold uppercase">
-                        {v.category}
-                      </span>
-                      {v.city_area && (
-                        <span className="text-xs text-neutral-400 font-medium">{v.city_area}</span>
-                      )}
-                    </div>
-                    <div className="text-base font-bold text-white">{v.name}</div>
-                    {v.contact_info && (
-                      <div className="text-neutral-200">
-                        <span className="text-neutral-400">Contatto:</span> {v.contact_info}
-                      </div>
-                    )}
-                    {v.reliability_notes && (
-                      <div className="text-neutral-300 italic">{v.reliability_notes}</div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 border-t border-neutral-800/80 pt-2.5">
+                  <div className="flex flex-wrap justify-end gap-2.5 pt-1">
                     <button
                       type="button"
-                      onClick={() => handleEditVendor(v)}
-                      className="min-h-[34px] px-3 py-1 rounded-md bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-100 text-xs font-semibold uppercase"
+                      onClick={resetTaskForm}
+                      className="min-h-[40px] bg-neutral-900 text-neutral-300 border border-neutral-700 text-xs sm:text-sm uppercase px-4 py-2 rounded-lg font-semibold"
                     >
-                      Modifica
+                      Annulla
                     </button>
                     <button
-                      type="button"
-                      onClick={() => handleDeleteVendor(v)}
-                      className="min-h-[34px] px-3 py-1 rounded-md bg-neutral-900 hover:bg-red-950/70 border border-neutral-800 hover:border-red-800 text-neutral-400 hover:text-red-300 text-xs font-semibold uppercase"
+                      type="submit"
+                      disabled={loading}
+                      className="min-h-[40px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
                     >
-                      Rimuovi
+                      {loading
+                        ? 'Salvataggio...'
+                        : editingTaskId
+                        ? 'Aggiorna Delega'
+                        : 'Assegna Delega'}
                     </button>
                   </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
-              Nessun fornitore trovato per i criteri selezionati.
-            </div>
-          )}
-        </div>
-      )}
-
-      {isAdmin && activeTab === 'expenses' && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-4 flex items-center justify-between">
-              <span className="text-xs sm:text-sm uppercase text-neutral-400 font-semibold">
-                Da Rendicontare
-              </span>
-              <span className="text-lg font-bold font-mono text-amber-400">
-                &euro; {totalPendingExpense.toFixed(2)}
-              </span>
-            </div>
-            <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-4 flex items-center justify-between">
-              <span className="text-xs sm:text-sm uppercase text-neutral-400 font-semibold">
-                Inviate in Amministrazione
-              </span>
-              <span className="text-lg font-bold font-mono text-sky-400">
-                &euro; {totalSubmittedExpense.toFixed(2)}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              {(['TUTTE', 'DA RENDICONTARE', 'INVIATO', 'RIMBORSATO'] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setExpenseFilter(st)}
-                  className={
-                    'min-h-[36px] px-3 py-1.5 rounded-lg text-xs uppercase border transition ' +
-                    (expenseFilter === st
-                      ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
-                      : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
-                  }
-                >
-                  {st}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {filteredExpenses.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleCopyExpenseReport}
-                  className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-semibold uppercase px-3.5 py-1.5 rounded-lg transition"
-                >
-                  {copiedExpenses ? 'Nota Spese Copiata' : 'Esporta Nota Spese'}
-                </button>
+                </form>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  if (showExpenseForm) {
-                    resetExpenseForm()
-                  } else {
-                    setEditingExpenseId(null)
-                    setShowExpenseForm(true)
-                  }
-                }}
-                className="min-h-[38px] bg-indigo-400 hover:bg-indigo-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-1.5 rounded-lg transition"
-              >
-                {showExpenseForm ? 'Chiudi Modulo' : '+ Registra Spesa'}
-              </button>
+
+              {filteredTasks.length > 0 ? (
+                <div className="space-y-3 text-sm">
+                  {filteredTasks.map((t) => {
+                    const overdue = isOverdue(t)
+                    return (
+                      <div
+                        key={t.id}
+                        className={
+                          'bg-neutral-950 border rounded-xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 ' +
+                          (overdue ? 'border-red-700/80' : 'border-neutral-800')
+                        }
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-md border text-xs font-bold uppercase ${priorityBadge(
+                                t.priority
+                              )}`}
+                            >
+                              Priorita {t.priority}
+                            </span>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-md border text-xs font-bold uppercase ${taskStatusBadge(
+                                t.status
+                              )}`}
+                            >
+                              {t.status}
+                            </span>
+                            {t.due_date && (
+                              <span
+                                className={
+                                  'px-2.5 py-0.5 rounded-md border text-xs font-mono font-semibold ' +
+                                  (overdue
+                                    ? 'bg-red-950 text-red-300 border-red-700'
+                                    : 'bg-neutral-900 text-neutral-300 border-neutral-700')
+                                }
+                              >
+                                Scadenza:{' '}
+                                {new Date(t.due_date).toLocaleDateString('it-IT', {
+                                  day: '2-digit',
+                                  month: '2-digit',
+                                  year: 'numeric',
+                                })}
+                                {overdue ? ' (SCADUTO)' : ''}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="text-base sm:text-lg font-bold text-white">{t.title}</div>
+
+                          {t.assigned_to && (
+                            <div className="text-xs sm:text-sm text-sky-300 font-medium">
+                              Incaricato: {t.assigned_to}
+                            </div>
+                          )}
+
+                          {t.notes && (
+                            <div className="text-neutral-300 italic text-xs sm:text-sm">
+                              {t.notes}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 self-start lg:self-center shrink-0">
+                          <select
+                            aria-label="Stato delega"
+                            value={t.status}
+                            onChange={(e) =>
+                              handleTaskStatusChange(
+                                t,
+                                e.target.value as ActionItem['status']
+                              )
+                            }
+                            className="min-h-[38px] bg-neutral-900 border border-neutral-700 text-neutral-100 text-xs font-semibold uppercase rounded-lg px-3 py-1.5"
+                          >
+                            <option value="DA FARE">Da Fare</option>
+                            <option value="IN CORSO">In Corso</option>
+                            <option value="COMPLETATO">Completato</option>
+                          </select>
+
+                          <button
+                            type="button"
+                            onClick={() => handleEditTask(t)}
+                            className="min-h-[38px] bg-neutral-900 hover:bg-neutral-800 text-neutral-100 border border-neutral-700 text-xs font-semibold uppercase px-3 py-1.5 rounded-lg transition"
+                          >
+                            Modifica
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTask(t)}
+                            className="min-h-[38px] bg-neutral-900 hover:bg-red-950/70 text-neutral-400 hover:text-red-300 border border-neutral-800 hover:border-red-800 text-xs font-semibold uppercase px-3 py-1.5 rounded-lg transition"
+                          >
+                            Elimina
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
+                  Nessuna delega o task presente per questo filtro.
+                </div>
+              )}
             </div>
-          </div>
-
-          {showExpenseForm && (
-            <form
-              ref={expenseFormRef}
-              onSubmit={handleSaveExpense}
-              className="p-4 sm:p-5 bg-neutral-950 border border-indigo-400/50 rounded-xl space-y-4 text-sm"
-            >
-              <div className="text-sm uppercase tracking-wider text-indigo-300 font-bold">
-                {editingExpenseId
-                  ? 'Modifica Voce di Spesa'
-                  : 'Nuova Voce di Spesa Operativa / Rappresentanza'}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-3.5">
-                <div>
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Data *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={expenseDate}
-                    onChange={(e) => setExpenseDate(e.target.value)}
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Categoria
-                  </label>
-                  <select
-                    value={expenseCategory}
-                    onChange={(e) => setExpenseCategory(e.target.value)}
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  >
-                    <option value="Trasporti / NCC">Trasporti / NCC</option>
-                    <option value="Voli / Treni">Voli / Treni</option>
-                    <option value="Hotel / Ospitalita">Hotel / Ospitalita</option>
-                    <option value="Rappresentanza / Ristoranti">Rappresentanza / Ristoranti</option>
-                    <option value="Sicurezza / Scorta">Sicurezza / Scorta</option>
-                    <option value="Varie / Emergenze">Varie / Emergenze</option>
-                  </select>
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Descrizione Spesa *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={expenseDesc}
-                    onChange={(e) => setExpenseDesc(e.target.value)}
-                    placeholder="Es. Transfer FCO-EUR / Pranzo lavoro"
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Importo (EUR) *
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    required
-                    value={expenseAmount}
-                    onChange={(e) => setExpenseAmount(e.target.value)}
-                    placeholder="Es. 145.50"
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3.5">
-                <div className="flex-1">
-                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                    Riferimento Missione / Centro di Costo (Opzionale)
-                  </label>
-                  <input
-                    type="text"
-                    value={expenseMissionRef}
-                    onChange={(e) => setExpenseMissionRef(e.target.value)}
-                    placeholder="Es. Missione VIP Roma / Trasferta Kenya"
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={resetExpenseForm}
-                    className="min-h-[40px] bg-neutral-900 text-neutral-300 border border-neutral-700 text-xs sm:text-sm uppercase px-4 py-2 rounded-lg font-semibold"
-                  >
-                    Annulla
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="min-h-[40px] bg-indigo-400 hover:bg-indigo-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
-                  >
-                    {loading
-                      ? 'Salvataggio...'
-                      : editingExpenseId
-                      ? 'Aggiorna Spesa'
-                      : 'Registra Spesa'}
-                  </button>
-                </div>
-              </div>
-            </form>
           )}
 
-          {filteredExpenses.length > 0 ? (
-            <div className="space-y-3 text-sm">
-              {filteredExpenses.map((exp) => (
-                <div
-                  key={exp.id}
-                  className="bg-neutral-950 border border-neutral-800 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5"
+          {isAdmin && activeTab === 'expenses' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    ['TUTTE', 'DA RENDICONTARE', 'RIMBORSATA', 'AZIENDALE'] as const
+                  ).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setExpenseFilter(st)}
+                      className={
+                        'min-h-[36px] px-3 py-1.5 rounded-lg text-xs uppercase border transition ' +
+                        (expenseFilter === st
+                          ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
+                          : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                      }
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showExpenseForm) {
+                      resetExpenseForm()
+                    } else {
+                      setEditingExpenseId(null)
+                      setShowExpenseForm(true)
+                    }
+                  }}
+                  className="min-h-[40px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition"
                 >
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-md border text-xs font-bold uppercase ${expenseBadge(
-                          exp.reimbursement_status
-                        )}`}
-                      >
-                        {exp.reimbursement_status}
-                      </span>
-                      <span className="text-neutral-300 font-mono text-xs sm:text-sm">
-                        {new Date(exp.expense_date).toLocaleDateString('it-IT')}
-                      </span>
-                      <span className="text-neutral-600">•</span>
-                      <span className="text-neutral-200 font-semibold">{exp.category}</span>
-                      <span className="text-neutral-600">•</span>
-                      <span className="text-base font-bold font-mono text-white">
-                        &euro; {Number(exp.amount).toFixed(2)}
-                      </span>
+                  {showExpenseForm ? 'Chiudi Modulo' : '+ Nuova Voce Spesa'}
+                </button>
+              </div>
+
+              {showExpenseForm && (
+                <form
+                  ref={expenseFormRef}
+                  onSubmit={handleSaveExpense}
+                  className="p-4 sm:p-5 bg-neutral-950 border border-sky-500/50 rounded-xl space-y-4 text-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-sm uppercase tracking-wider text-sky-400 font-bold">
+                      {editingExpenseId
+                        ? 'Modifica Voce Nota Spese'
+                        : 'Registrazione Nuova Spesa Operativa'}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={resetExpenseForm}
+                      className="min-h-[34px] bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-700 text-xs font-semibold uppercase px-3 py-1 rounded-lg"
+                    >
+                      Chiudi Modulo
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5">
+                    <div>
+                      <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                        Data Spesa *
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={expenseDate}
+                        onChange={(e) => setExpenseDate(e.target.value)}
+                        className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                      />
                     </div>
 
-                    <div className="text-neutral-100 text-base">{exp.description}</div>
-                    {exp.mission_ref && (
-                      <div className="text-xs sm:text-sm text-neutral-400">
-                        Riferimento: {exp.mission_ref}
+                    <div>
+                      <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                        Categoria
+                      </label>
+                      <select
+                        value={expenseCategory}
+                        onChange={(e) => setExpenseCategory(e.target.value)}
+                        className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                      >
+                        <option value="Carburante / Pedaggi">Carburante / Pedaggi</option>
+                        <option value="Parcheggi / Autorimesse">Parcheggi / Autorimesse</option>
+                        <option value="Vitto / Trasferta">Vitto / Trasferta</option>
+                        <option value="Dotazioni / Sicurezza">Dotazioni / Sicurezza</option>
+                        <option value="Biglietteria / Travel">Biglietteria / Travel</option>
+                        <option value="Altro">Altro</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                        Importo (&euro;) *
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        value={expenseAmount}
+                        onChange={(e) => setExpenseAmount(e.target.value)}
+                        placeholder="0.00"
+                        className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 font-mono text-base sm:text-sm text-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                        Stato Rendicontazione
+                      </label>
+                      <select
+                        value={expenseReimbursement}
+                        onChange={(e) =>
+                          setExpenseReimbursement(
+                            e.target.value as 'DA RENDICONTARE' | 'RIMBORSATA' | 'AZIENDALE'
+                          )
+                        }
+                        className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                      >
+                        <option value="DA RENDICONTARE">DA RENDICONTARE</option>
+                        <option value="RIMBORSATA">RIMBORSATA</option>
+                        <option value="AZIENDALE">AZIENDALE (Carta/Fattura)</option>
+                      </select>
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                        Causale / Descrizione *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={expenseDescription}
+                        onChange={(e) => setExpenseDescription(e.target.value)}
+                        placeholder="Es. Rifornimento UNIT-01 / Telepass / Sosta FCO"
+                        className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                        Riferimento Ricevuta / Missione (Opzionale)
+                      </label>
+                      <input
+                        type="text"
+                        value={expenseNotes}
+                        onChange={(e) => setExpenseNotes(e.target.value)}
+                        placeholder="Numero scontrino, targa o missione collegata"
+                        className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap justify-end gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={resetExpenseForm}
+                      className="min-h-[40px] bg-neutral-900 text-neutral-300 border border-neutral-700 text-xs sm:text-sm uppercase px-4 py-2 rounded-lg font-semibold"
+                    >
+                      Annulla
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="min-h-[40px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
+                    >
+                      {loading
+                        ? 'Salvataggio...'
+                        : editingExpenseId
+                        ? 'Aggiorna Spesa'
+                        : 'Registra Spesa'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {filteredExpenses.length > 0 ? (
+                <div className="space-y-3 text-sm">
+                  {filteredExpenses.map((exp) => (
+                    <div
+                      key={exp.id}
+                      className="bg-neutral-950 border border-neutral-800 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2.5 py-0.5 rounded-md bg-neutral-900 border border-neutral-700 font-mono text-xs text-neutral-200">
+                            {new Date(exp.expense_date).toLocaleDateString('it-IT')}
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-md border text-xs font-bold uppercase ${reimbursementBadge(
+                              exp.reimbursement_status
+                            )}`}
+                          >
+                            {exp.reimbursement_status}
+                          </span>
+                          <span className="text-xs text-neutral-400 font-medium">
+                            {exp.category}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-baseline gap-3">
+                          <span className="text-base sm:text-lg font-bold text-white">
+                            {exp.description}
+                          </span>
+                          <span className="font-mono text-base font-bold text-emerald-300">
+                            &euro; {Number(exp.amount || 0).toFixed(2)}
+                          </span>
+                        </div>
+
+                        {exp.notes && (
+                          <div className="text-neutral-300 italic text-xs sm:text-sm">
+                            {exp.notes}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-2 self-start lg:self-center shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleEditExpense(exp)}
-                      className="min-h-[38px] bg-neutral-900 hover:bg-neutral-800 text-neutral-100 border border-neutral-700 text-xs font-semibold uppercase px-3 py-1.5 rounded-lg transition"
-                    >
-                      Modifica
-                    </button>
+                      <div className="flex flex-wrap items-center gap-2 self-start lg:self-center shrink-0">
+                        <select
+                          aria-label="Stato rimborso"
+                          value={exp.reimbursement_status}
+                          onChange={(e) =>
+                            handleExpenseStatusChange(
+                              exp,
+                              e.target.value as ExpenseLog['reimbursement_status']
+                            )
+                          }
+                          className="min-h-[38px] bg-neutral-900 border border-neutral-700 text-neutral-100 text-xs font-semibold uppercase rounded-lg px-3 py-1.5"
+                        >
+                          <option value="DA RENDICONTARE">Da Rendicontare</option>
+                          <option value="RIMBORSATA">Rimborsata</option>
+                          <option value="AZIENDALE">Aziendale</option>
+                        </select>
 
-                    <select
-                      aria-label="Stato rimborso"
-                      value={exp.reimbursement_status}
-                      onChange={(e) =>
-                        handleExpenseStatusChange(
-                          exp,
-                          e.target.value as 'DA RENDICONTARE' | 'INVIATO' | 'RIMBORSATO'
-                        )
-                      }
-                      className="min-h-[38px] bg-neutral-900 border border-neutral-700 text-neutral-100 text-xs font-semibold uppercase rounded-lg px-3 py-1.5"
-                    >
-                      <option value="DA RENDICONTARE">Da Rendicontare</option>
-                      <option value="INVIATO">Inviato</option>
-                      <option value="RIMBORSATO">Rimborsato</option>
-                    </select>
+                        <button
+                          type="button"
+                          onClick={() => handleEditExpense(exp)}
+                          className="min-h-[38px] bg-neutral-900 hover:bg-neutral-800 text-neutral-100 border border-neutral-700 text-xs font-semibold uppercase px-3 py-1.5 rounded-lg transition"
+                        >
+                          Modifica
+                        </button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteExpense(exp)}
-                      className="min-h-[38px] bg-neutral-900 hover:bg-red-950/70 text-neutral-400 hover:text-red-300 border border-neutral-800 hover:border-red-800 text-xs font-semibold uppercase px-3 py-1.5 rounded-lg transition"
-                    >
-                      Elimina
-                    </button>
-                  </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteExpense(exp)}
+                          className="min-h-[38px] bg-neutral-900 hover:bg-red-950/70 text-neutral-400 hover:text-red-300 border border-neutral-800 hover:border-red-800 text-xs font-semibold uppercase px-3 py-1.5 rounded-lg transition"
+                        >
+                          Elimina
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
-              Nessuna voce di spesa registrata per questo filtro.
+              ) : (
+                <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
+                  Nessuna spesa registrata per questo filtro.
+                </div>
+              )}
             </div>
           )}
-        </div>
+        </>
       )}
     </div>
   )
