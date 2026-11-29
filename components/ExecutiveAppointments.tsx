@@ -23,7 +23,6 @@ interface SiteOption {
   callsign: string
   name: string
   address: string
-  maps_url: string | null
   site_type: string
 }
 
@@ -33,6 +32,56 @@ interface ExecutiveAppointmentsProps {
   onAuditUpdated?: () => void
 }
 
+const SITE_CATEGORIES = [
+  'Sedi Lavorative',
+  'Residenze',
+  'FFOO',
+  'DEA',
+  'Aeroporti',
+  'Porti',
+  'Stazioni Ferroviarie',
+  'Sedi Esterne / Trasferte',
+  'Hotel / Ristoranti',
+  'Altro',
+] as const
+
+function normalizeSiteCategory(rawType: string): string {
+  const t = (rawType || '').toLowerCase()
+  if (
+    t.includes('ffoo') ||
+    t.includes('safe haven') ||
+    t.includes('polizia') ||
+    t.includes('carabinieri')
+  ) {
+    return 'FFOO'
+  }
+  if (t.includes('dea') || t.includes('sanitar') || t.includes('ospedale')) {
+    return 'DEA'
+  }
+  if (t.includes('residenz')) {
+    return 'Residenze'
+  }
+  if (t.includes('aeroport') || t.includes('fbo') || t.includes('eliport')) {
+    return 'Aeroporti'
+  }
+  if (t.includes('port') && !t.includes('aeroport')) {
+    return 'Porti'
+  }
+  if (t.includes('stazion') || t.includes('ferrovi')) {
+    return 'Stazioni Ferroviarie'
+  }
+  if (t.includes('estern') || t.includes('trasfert')) {
+    return 'Sedi Esterne / Trasferte'
+  }
+  if (t.includes('hotel') || t.includes('ristorant')) {
+    return 'Hotel / Ristoranti'
+  }
+  if (t.includes('ufficio') || t.includes('sede') || t.includes('filiale')) {
+    return 'Sedi Lavorative'
+  }
+  return 'Altro'
+}
+
 export default function ExecutiveAppointments({
   userEmail,
   userId,
@@ -40,6 +89,7 @@ export default function ExecutiveAppointments({
 }: ExecutiveAppointmentsProps) {
   const supabase = useMemo(() => createClient(), [])
 
+  const [isPanelOpen, setIsPanelOpen] = useState(true)
   const [appointments, setAppointments] = useState<ExecutiveAppointment[]>([])
   const [sites, setSites] = useState<SiteOption[]>([])
   const [filter, setFilter] = useState<'PROSSIMI' | 'OGGI' | 'TUTTI' | 'COMPLETATI'>('PROSSIMI')
@@ -70,7 +120,7 @@ export default function ExecutiveAppointments({
         .order('start_time', { ascending: true }),
       supabase
         .from('operational_sites')
-        .select('id, callsign, name, address, maps_url, site_type')
+        .select('id, callsign, name, address, site_type')
         .order('callsign', { ascending: true }),
     ])
 
@@ -90,23 +140,16 @@ export default function ExecutiveAppointments({
     loadAppointments()
   }, [loadAppointments])
 
-  const resolveLocationMapsUrl = (rawLocation: string): string => {
-    const trimmed = rawLocation.trim()
-    const callsignMatch = trimmed.match(/^\[([^\]]+)\]/)
-    if (callsignMatch) {
-      const cs = callsignMatch[1].toUpperCase()
-      const matched = sites.find((s) => s.callsign.toUpperCase() === cs)
-      if (matched?.maps_url) return matched.maps_url
+  const groupedSiteOptions = useMemo(() => {
+    const groups: { category: string; items: SiteOption[] }[] = []
+    for (const cat of SITE_CATEGORIES) {
+      const items = sites.filter((s) => normalizeSiteCategory(s.site_type) === cat)
+      if (items.length > 0) {
+        groups.push({ category: cat, items })
+      }
     }
-
-    const matchedByAddr = sites.find(
-      (s) => s.maps_url && trimmed.toLowerCase().includes(s.address.toLowerCase())
-    )
-    if (matchedByAddr?.maps_url) return matchedByAddr.maps_url
-
-    const cleanQuery = trimmed.replace(/^\[[^\]]+\]\s*[^—]+—\s*/, '')
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanQuery)}`
-  }
+    return groups
+  }, [sites])
 
   const resetForm = () => {
     setEditingId(null)
@@ -426,15 +469,25 @@ export default function ExecutiveAppointments({
   })
 
   return (
-    <div className="bg-neutral-900 border border-neutral-800 border-t-2 border-t-emerald-500 rounded-xl p-4 sm:p-6 shadow-xl space-y-5">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-neutral-800 pb-4">
+    <div
+      className={
+        'bg-neutral-900 border border-neutral-800 border-t-2 border-t-emerald-500 rounded-xl p-4 sm:p-6 shadow-xl ' +
+        (isPanelOpen ? 'space-y-5' : '')
+      }
+    >
+      <div
+        className={
+          'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ' +
+          (isPanelOpen ? 'border-b border-neutral-800 pb-4' : '')
+        }
+      >
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-2.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-xs font-bold uppercase">
               Direzione
             </span>
             <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
-              Agenda Appuntamenti &amp; Meeting
+              Agenda Appuntamenti &amp; Meeting ({appointments.filter((a) => a.status !== 'COMPLETATO').length})
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-neutral-400 mt-1">
@@ -443,403 +496,431 @@ export default function ExecutiveAppointments({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {(['PROSSIMI', 'OGGI', 'TUTTI', 'COMPLETATI'] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setFilter(tab)}
-              className={
-                'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase border transition ' +
-                (filter === tab
-                  ? 'bg-emerald-400 text-neutral-950 border-emerald-400 font-bold'
-                  : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
-              }
-            >
-              {tab === 'OGGI' ? `Oggi (${todayCount})` : tab}
-            </button>
-          ))}
+          {isPanelOpen && (
+            <>
+              {(['PROSSIMI', 'OGGI', 'TUTTI', 'COMPLETATI'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setFilter(tab)}
+                  className={
+                    'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase border transition ' +
+                    (filter === tab
+                      ? 'bg-emerald-400 text-neutral-950 border-emerald-400 font-bold'
+                      : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                  }
+                >
+                  {tab === 'OGGI' ? `Oggi (${todayCount})` : tab}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (showForm) {
+                    resetForm()
+                  } else {
+                    setShowForm(true)
+                  }
+                }}
+                className="min-h-[38px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition"
+              >
+                {showForm ? 'Chiudi Modulo' : '+ Nuovo Incontro'}
+              </button>
+            </>
+          )}
 
           <button
             type="button"
-            onClick={() => {
-              if (showForm) {
-                resetForm()
-              } else {
-                setShowForm(true)
-              }
-            }}
-            className="min-h-[38px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition"
+            onClick={() => setIsPanelOpen(!isPanelOpen)}
+            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
           >
-            {showForm ? 'Chiudi Modulo' : '+ Nuovo Incontro'}
+            {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
           </button>
         </div>
       </div>
 
-      {error && (
-        <div className="p-3.5 bg-red-950/50 border border-red-800 text-red-200 text-sm rounded-lg">
-          {error}
-        </div>
-      )}
-
-      {showForm && (
-        <form
-          onSubmit={handleSaveAppointment}
-          className="p-4 sm:p-5 bg-neutral-950 border border-emerald-500/50 rounded-xl space-y-4 text-sm"
-        >
-          <div className="text-sm uppercase tracking-wider text-emerald-400 font-bold">
-            {editingId ? 'Modifica Appuntamento Direzione' : 'Pianifica Nuovo Incontro / Meeting'}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                Oggetto / Titolo Incontro *
-              </label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Es. Riunione Strategica / Incontro Avv. Rossi"
-                className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
-              />
+      {isPanelOpen && (
+        <>
+          {error && (
+            <div className="p-3.5 bg-red-950/50 border border-red-800 text-red-200 text-sm rounded-lg">
+              {error}
             </div>
+          )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                  Inizio *
-                </label>
-                <input
-                  type="datetime-local"
-                  required
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                  Fine *
-                </label>
-                <input
-                  type="datetime-local"
-                  required
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                Tipologia Sede
-              </label>
-              <select
-                value={locationType}
-                onChange={(e) => setLocationType(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
-              >
-                <option value="Ufficio / Sede Centrale">Ufficio / Sede Centrale</option>
-                <option value="Ufficio Secondario / Filiale">Ufficio Secondario / Filiale</option>
-                <option value="Residenza Privata">Residenza Privata</option>
-                <option value="Aeroporto / Stazione / Hub">Aeroporto / Stazione / Hub</option>
-                <option value="Sede Esterna / Trasferta">Sede Esterna / Trasferta</option>
-                <option value="Pranzo / Cena di Lavoro">Pranzo / Cena di Lavoro</option>
-                <option value="Video / Call Riservata">Video / Call Riservata</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                Sede / Luogo (Selezione Rapida o Indirizzo)
-              </label>
-              {sites.length > 0 && (
-                <select
-                  aria-label="Seleziona sede da Registro Sedi/Luoghi"
-                  value=""
-                  onChange={(e) => {
-                    const selected = sites.find((s) => s.id === e.target.value)
-                    if (selected) {
-                      if (selected.site_type) {
-                        setLocationType(selected.site_type)
-                      }
-                      setLocationDetails(`[${selected.callsign}] ${selected.name} — ${selected.address}`)
-                    }
-                  }}
-                  className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-emerald-300"
+          {showForm && (
+            <form
+              onSubmit={handleSaveAppointment}
+              className="p-4 sm:p-5 bg-neutral-950 border border-emerald-500/50 rounded-xl space-y-4 text-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm uppercase tracking-wider text-emerald-400 font-bold">
+                  {editingId ? 'Modifica Appuntamento Direzione' : 'Pianifica Nuovo Incontro / Meeting'}
+                </div>
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="min-h-[34px] bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-700 text-xs font-semibold uppercase px-3 py-1 rounded-lg"
                 >
-                  <option value="">-- Seleziona da Registro Sedi / Luoghi --</option>
-                  {sites.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      [{s.callsign}] {s.name} — {s.address}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <input
-                type="text"
-                value={locationDetails}
-                onChange={(e) => setLocationDetails(e.target.value)}
-                placeholder="Es. [HQ-EUR] Seven Holding S.p.A. — Piazza Luigi Sturzo, 15, Roma"
-                className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
-              />
-            </div>
+                  Chiudi Modulo
+                </button>
+              </div>
 
-            <div>
-              <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                Partecipanti / Interlocutori
-              </label>
-              <input
-                type="text"
-                value={participants}
-                onChange={(e) => setParticipants(e.target.value)}
-                placeholder="Nomi, qualifiche e societa presenti"
-                className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
-              />
-            </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Oggetto / Titolo Incontro *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Es. Riunione Strategica / Incontro Avv. Rossi"
+                    className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  />
+                </div>
 
-            <div>
-              <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                Stato Conferma
-              </label>
-              <select
-                value={status}
-                onChange={(e) =>
-                  setStatus(
-                    e.target.value as 'CONFERMATO' | 'DA CONFERMARE' | 'RINVIATO' | 'COMPLETATO'
-                  )
-                }
-                className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
-              >
-                <option value="CONFERMATO">CONFERMATO</option>
-                <option value="DA CONFERMARE">DA CONFERMARE</option>
-                <option value="RINVIATO">RINVIATO</option>
-                <option value="COMPLETATO">COMPLETATO</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                Ordine del Giorno &amp; Dettagli
-              </label>
-              <textarea
-                rows={3}
-                value={meetingAgenda}
-                onChange={(e) => setMeetingAgenda(e.target.value)}
-                placeholder="Punti da trattare, obiettivi, decisioni attese"
-                className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
-                Materiali Preparatori &amp; Note Riservate
-              </label>
-              <textarea
-                rows={3}
-                value={prepNotes}
-                onChange={(e) => setPrepNotes(e.target.value)}
-                placeholder="Documenti da portare, contratti in revisione, punti sensibili"
-                className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap justify-end gap-2.5 pt-2">
-            <button
-              type="button"
-              onClick={resetForm}
-              className="min-h-[40px] bg-neutral-900 text-neutral-300 border border-neutral-700 text-xs sm:text-sm uppercase px-4 py-2 rounded-lg font-semibold"
-            >
-              Annulla
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="min-h-[40px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
-            >
-              {loading
-                ? 'Salvataggio...'
-                : editingId
-                ? 'Aggiorna Appuntamento'
-                : 'Salva Appuntamento'}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {filteredAppointments.length > 0 ? (
-        <div className="space-y-3.5">
-          {filteredAppointments.map((appt) => {
-            const isExpanded = expandedId === appt.id
-            const isPhysicalLocation =
-              appt.location_details &&
-              appt.location_type !== 'Video / Call Riservata' &&
-              !appt.location_details.toLowerCase().startsWith('http')
-
-            return (
-              <div
-                key={appt.id}
-                className="bg-neutral-950 border border-neutral-800 border-l-4 border-l-emerald-500 rounded-xl p-4 sm:p-5 space-y-3.5 text-sm shadow-md"
-              >
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-1 rounded-md bg-emerald-400 text-neutral-950 font-bold font-mono text-xs sm:text-sm">
-                        {formatDateTime(appt.start_time)} &rarr; {formatTimeOnly(appt.end_time)}
-                      </span>
-                      <span
-                        className={`px-2.5 py-0.5 rounded-md border text-xs font-bold uppercase ${statusBadge(
-                          appt.status
-                        )}`}
-                      >
-                        {appt.status}
-                      </span>
-                      <span className="px-2.5 py-0.5 rounded-md bg-neutral-900 border border-neutral-700 text-xs text-neutral-300 font-medium">
-                        {appt.location_type}
-                      </span>
-                    </div>
-
-                    <div className="text-base sm:text-lg font-bold text-white leading-snug">
-                      {appt.title}
-                    </div>
-
-                    {appt.location_details && (
-                      <div className="flex flex-wrap items-center gap-2 text-neutral-200 text-sm">
-                        <span className="text-neutral-400">Luogo:</span>
-                        <span>{appt.location_details}</span>
-                        {isPhysicalLocation && (
-                          <a
-                            href={resolveLocationMapsUrl(appt.location_details)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs uppercase font-bold px-2.5 py-1 rounded-md bg-neutral-900 hover:bg-neutral-800 text-emerald-300 border border-emerald-700/70 transition"
-                          >
-                            Maps &nearr;
-                          </a>
-                        )}
-                      </div>
-                    )}
-
-                    {appt.participants && (
-                      <div className="text-neutral-300 text-sm">
-                        <span className="text-neutral-400">Partecipanti:</span>{' '}
-                        <span className="text-neutral-100">{appt.participants}</span>
-                      </div>
-                    )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                      Inizio *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
+                      className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
+                    />
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 self-start lg:self-center shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setExpandedId(isExpanded ? null : appt.id)}
-                      className={
-                        'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
-                        (isExpanded
-                          ? 'bg-emerald-400 text-neutral-950 border-emerald-400'
-                          : 'bg-neutral-900 hover:bg-neutral-800 text-emerald-300 border-emerald-700/80')
-                      }
-                    >
-                      {isExpanded ? 'Chiudi Dettagli' : 'Dettagli'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadIcs(appt)}
-                      title="Scarica evento per Google Calendar / Apple Calendar"
-                      className="min-h-[38px] bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
-                    >
-                      .ICS
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handlePrintAppointment(appt)}
-                      title="Apri versione stampabile / Salva PDF"
-                      className="min-h-[38px] bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
-                    >
-                      PDF
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleEditClick(appt)}
-                      className="min-h-[38px] bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
-                    >
-                      Modifica
-                    </button>
-
-                    <select
-                      aria-label="Stato appuntamento"
-                      value={appt.status}
-                      onChange={(e) =>
-                        handleStatusChange(
-                          appt,
-                          e.target.value as ExecutiveAppointment['status']
-                        )
-                      }
-                      className="min-h-[38px] bg-neutral-900 border border-neutral-700 text-neutral-100 text-xs font-semibold uppercase rounded-lg px-3 py-1.5"
-                    >
-                      <option value="CONFERMATO">Confermato</option>
-                      <option value="DA CONFERMARE">Da Confermare</option>
-                      <option value="RINVIATO">Rinviato</option>
-                      <option value="COMPLETATO">Completato</option>
-                    </select>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteAppointment(appt)}
-                      className="min-h-[38px] bg-neutral-900 hover:bg-red-950/70 text-neutral-400 hover:text-red-300 border border-neutral-800 hover:border-red-800 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
-                    >
-                      Elimina
-                    </button>
+                  <div>
+                    <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                      Fine *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                      className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
+                    />
                   </div>
                 </div>
 
-                {isExpanded && (
-                  <div className="border-t border-neutral-800 pt-3.5 grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-3.5">
-                      <div className="text-xs uppercase text-emerald-400 font-bold mb-1.5">
-                        Ordine del Giorno &amp; Dettagli Specifici
-                      </div>
-                      <div className="text-neutral-100 text-sm whitespace-pre-line leading-relaxed">
-                        {appt.meeting_agenda || 'Nessun dettaglio specifico inserito.'}
-                      </div>
-                    </div>
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Tipologia Sede
+                  </label>
+                  <select
+                    value={locationType}
+                    onChange={(e) => setLocationType(e.target.value)}
+                    className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  >
+                    <option value="Ufficio / Sede Centrale">Ufficio / Sede Centrale</option>
+                    <option value="Ufficio Secondario / Filiale">Ufficio Secondario / Filiale</option>
+                    <option value="Residenza Privata">Residenza Privata</option>
+                    <option value="Sede Esterna / Trasferta">Sede Esterna / Trasferta</option>
+                    <option value="Pranzo / Cena di Lavoro">Pranzo / Cena di Lavoro</option>
+                    <option value="Video / Call Riservata">Video / Call Riservata</option>
+                  </select>
+                </div>
 
-                    <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-3.5 flex flex-col justify-between gap-3">
-                      <div>
-                        <div className="text-xs uppercase text-amber-400 font-bold mb-1.5">
-                          Materiali &amp; Note Preparatorie
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Sede / Callsign Registrato oppure Indirizzo
+                  </label>
+                  {sites.length > 0 && (
+                    <select
+                      aria-label="Seleziona sede registrata"
+                      value=""
+                      onChange={(e) => {
+                        const selected = sites.find((s) => s.id === e.target.value)
+                        if (selected) {
+                          setLocationType(selected.site_type || 'Ufficio / Sede Centrale')
+                          setLocationDetails(`[${selected.callsign}] ${selected.name} — ${selected.address}`)
+                        }
+                      }}
+                      className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-emerald-300"
+                    >
+                      <option value="">-- Selezione rapida da Registro Sedi / Luoghi --</option>
+                      {groupedSiteOptions.map((grp) => (
+                        <optgroup key={grp.category} label={grp.category}>
+                          {grp.items.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              [{s.callsign}] {s.name} ({s.address})
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  )}
+                  <input
+                    type="text"
+                    value={locationDetails}
+                    onChange={(e) => setLocationDetails(e.target.value)}
+                    placeholder="Es. [HQ-EUR] Seven Holding S.p.A. — Piazza Luigi Sturzo, 15, Roma"
+                    className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Partecipanti / Interlocutori
+                  </label>
+                  <input
+                    type="text"
+                    value={participants}
+                    onChange={(e) => setParticipants(e.target.value)}
+                    placeholder="Nomi, qualifiche e societa presenti"
+                    className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Stato Conferma
+                  </label>
+                  <select
+                    value={status}
+                    onChange={(e) =>
+                      setStatus(
+                        e.target.value as 'CONFERMATO' | 'DA CONFERMARE' | 'RINVIATO' | 'COMPLETATO'
+                      )
+                    }
+                    className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  >
+                    <option value="CONFERMATO">CONFERMATO</option>
+                    <option value="DA CONFERMARE">DA CONFERMARE</option>
+                    <option value="RINVIATO">RINVIATO</option>
+                    <option value="COMPLETATO">COMPLETATO</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Ordine del Giorno &amp; Dettagli
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={meetingAgenda}
+                    onChange={(e) => setMeetingAgenda(e.target.value)}
+                    placeholder="Punti da trattare, obiettivi, decisioni attese"
+                    className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Materiali Preparatori &amp; Note Riservate
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={prepNotes}
+                    onChange={(e) => setPrepNotes(e.target.value)}
+                    placeholder="Documenti da portare, contratti in revisione, punti sensibili"
+                    className="w-full bg-neutral-900 border border-neutral-700 focus:border-emerald-400 focus:outline-none rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="min-h-[40px] bg-neutral-900 text-neutral-300 border border-neutral-700 text-xs sm:text-sm uppercase px-4 py-2 rounded-lg font-semibold"
+                >
+                  Annulla
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="min-h-[40px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
+                >
+                  {loading
+                    ? 'Salvataggio...'
+                    : editingId
+                    ? 'Aggiorna Appuntamento'
+                    : 'Salva Appuntamento'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {filteredAppointments.length > 0 ? (
+            <div className="space-y-3.5">
+              {filteredAppointments.map((appt) => {
+                const isExpanded = expandedId === appt.id
+                const isPhysicalLocation =
+                  appt.location_details &&
+                  appt.location_type !== 'Video / Call Riservata' &&
+                  !appt.location_details.toLowerCase().startsWith('http')
+
+                return (
+                  <div
+                    key={appt.id}
+                    className="bg-neutral-950 border border-neutral-800 border-l-4 border-l-emerald-500 rounded-xl p-4 sm:p-5 space-y-3.5 text-sm shadow-md"
+                  >
+                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2.5 py-1 rounded-md bg-emerald-400 text-neutral-950 font-bold font-mono text-xs sm:text-sm">
+                            {formatDateTime(appt.start_time)} &rarr; {formatTimeOnly(appt.end_time)}
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-md border text-xs font-bold uppercase ${statusBadge(
+                              appt.status
+                            )}`}
+                          >
+                            {appt.status}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-md bg-neutral-900 border border-neutral-700 text-xs text-neutral-300 font-medium">
+                            {appt.location_type}
+                          </span>
                         </div>
-                        <div className="text-neutral-100 text-sm whitespace-pre-line leading-relaxed">
-                          {appt.prep_notes || 'Nessuna nota preparatoria allegata.'}
+
+                        <div className="text-base sm:text-lg font-bold text-white leading-snug">
+                          {appt.title}
                         </div>
+
+                        {appt.location_details && (
+                          <div className="flex flex-wrap items-center gap-2 text-neutral-200 text-sm">
+                            <span className="text-neutral-400">Luogo:</span>
+                            <span>{appt.location_details}</span>
+                            {isPhysicalLocation && (
+                              <a
+                                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                                  appt.location_details.replace(/^\[[^\]]+\]\s*/, '')
+                                )}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-xs uppercase font-bold px-2.5 py-1 rounded-md bg-neutral-900 hover:bg-neutral-800 text-emerald-300 border border-emerald-700/70 transition"
+                              >
+                                Maps &nearr;
+                              </a>
+                            )}
+                          </div>
+                        )}
+
+                        {appt.participants && (
+                          <div className="text-neutral-300 text-sm">
+                            <span className="text-neutral-400">Partecipanti:</span>{' '}
+                            <span className="text-neutral-100">{appt.participants}</span>
+                          </div>
+                        )}
                       </div>
 
-                      <div className="flex justify-end pt-1">
+                      <div className="flex flex-wrap items-center gap-2 self-start lg:self-center shrink-0">
                         <button
                           type="button"
-                          onClick={() => handleCopySummary(appt)}
-                          className="min-h-[36px] bg-neutral-950 hover:bg-neutral-800 text-emerald-300 border border-emerald-700/70 text-xs font-bold uppercase px-3.5 py-1.5 rounded-lg transition"
+                          onClick={() => setExpandedId(isExpanded ? null : appt.id)}
+                          className={
+                            'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
+                            (isExpanded
+                              ? 'bg-emerald-400 text-neutral-950 border-emerald-400'
+                              : 'bg-neutral-900 hover:bg-neutral-800 text-emerald-300 border-emerald-700/80')
+                          }
                         >
-                          {copiedId === appt.id ? 'Scheda Copiata' : 'Copia Scheda Incontro'}
+                          {isExpanded ? 'Chiudi Dettagli' : 'Dettagli'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadIcs(appt)}
+                          title="Scarica evento per Google Calendar / Apple Calendar"
+                          className="min-h-[38px] bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+                        >
+                          .ICS
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handlePrintAppointment(appt)}
+                          title="Apri versione stampabile / Salva PDF"
+                          className="min-h-[38px] bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+                        >
+                          PDF
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleEditClick(appt)}
+                          className="min-h-[38px] bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+                        >
+                          Modifica
+                        </button>
+
+                        <select
+                          aria-label="Stato appuntamento"
+                          value={appt.status}
+                          onChange={(e) =>
+                            handleStatusChange(
+                              appt,
+                              e.target.value as ExecutiveAppointment['status']
+                            )
+                          }
+                          className="min-h-[38px] bg-neutral-900 border border-neutral-700 text-neutral-100 text-xs font-semibold uppercase rounded-lg px-3 py-1.5"
+                        >
+                          <option value="CONFERMATO">Confermato</option>
+                          <option value="DA CONFERMARE">Da Confermare</option>
+                          <option value="RINVIATO">Rinviato</option>
+                          <option value="COMPLETATO">Completato</option>
+                        </select>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAppointment(appt)}
+                          className="min-h-[38px] bg-neutral-900 hover:bg-red-950/70 text-neutral-400 hover:text-red-300 border border-neutral-800 hover:border-red-800 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+                        >
+                          Elimina
                         </button>
                       </div>
                     </div>
+
+                    {isExpanded && (
+                      <div className="border-t border-neutral-800 pt-3.5 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-3.5">
+                          <div className="text-xs uppercase text-emerald-400 font-bold mb-1.5">
+                            Ordine del Giorno &amp; Dettagli Specifici
+                          </div>
+                          <div className="text-neutral-100 text-sm whitespace-pre-line leading-relaxed">
+                            {appt.meeting_agenda || 'Nessun dettaglio specifico inserito.'}
+                          </div>
+                        </div>
+
+                        <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-3.5 flex flex-col justify-between gap-3">
+                          <div>
+                            <div className="text-xs uppercase text-amber-400 font-bold mb-1.5">
+                              Materiali &amp; Note Preparatorie
+                            </div>
+                            <div className="text-neutral-100 text-sm whitespace-pre-line leading-relaxed">
+                              {appt.prep_notes || 'Nessuna nota preparatoria allegata.'}
+                            </div>
+                          </div>
+
+                          <div className="flex justify-end pt-1">
+                            <button
+                              type="button"
+                              onClick={() => handleCopySummary(appt)}
+                              className="min-h-[36px] bg-neutral-950 hover:bg-neutral-800 text-emerald-300 border border-emerald-700/70 text-xs font-bold uppercase px-3.5 py-1.5 rounded-lg transition"
+                            >
+                              {copiedId === appt.id ? 'Scheda Copiata' : 'Copia Scheda Incontro'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      ) : (
-        <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
-          Nessun appuntamento in agenda per questo filtro.
-        </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
+              Nessun appuntamento in agenda per questo filtro.
+            </div>
+          )}
+        </>
       )}
     </div>
   )
