@@ -1,5 +1,6 @@
  'use client'
 
+import PrincipalMovementTracker from '../../components/PrincipalMovementTracker'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '../../utils/supabase/client'
