@@ -703,6 +703,9 @@ export default function DashboardPage() {
           )}
         </div>
 
+       {/* 0. LOCALIZZAZIONE & MOVIMENTI R.S. (SOLO ADMIN & OPERATORI) */}
+        {!isExecutive && <PrincipalMovementTracker />}
+
         {/* 1. AGENDA APPUNTAMENTI & MEETING */}
         {canAccessExecutivePanels && (
           <ExecutiveAppointments
@@ -710,7 +713,7 @@ export default function DashboardPage() {
             userId={user.id}
             onAuditUpdated={handleControlRoomSync}
           />
-        )}
+     )}
 
         {/* 2. METEO LOCALE, TRATTE & EARLY WARNING CALAMITA */}
         {isAdmin && (
