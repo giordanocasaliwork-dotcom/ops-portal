@@ -1,9 +1,9 @@
  'use client'
 
-import PrincipalMovementTracker from '../../components/PrincipalMovementTracker'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '../../utils/supabase/client'
+import PrincipalMovementTracker from '../../components/PrincipalMovementTracker'
 import AdminWeatherHazardPanel from '../../components/AdminWeatherHazardPanel'
 import TrafficMonitor from '../../components/TrafficMonitor'
 import MissionBoard, { Mission } from '../../components/MissionBoard'
@@ -703,8 +703,8 @@ export default function DashboardPage() {
           )}
         </div>
 
-       {/* 0. LOCALIZZAZIONE & MOVIMENTI R.S. (SOLO ADMIN & OPERATORI) */}
-        {!isExecutive && <PrincipalMovementTracker />}
+        {/* 0. LOCALIZZAZIONE & MOVIMENTI R.S. (SOLO ADMIN & OPERATORI) */}
+        {!isExecutive && <PrincipalMovementTracker userRole={role} />}
 
         {/* 1. AGENDA APPUNTAMENTI & MEETING */}
         {canAccessExecutivePanels && (
@@ -713,7 +713,7 @@ export default function DashboardPage() {
             userId={user.id}
             onAuditUpdated={handleControlRoomSync}
           />
-     )}
+        )}
 
         {/* 2. METEO LOCALE, TRATTE & EARLY WARNING CALAMITA */}
         {isAdmin && (
