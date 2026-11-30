@@ -1,6 +1,6 @@
  'use client'
 
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { createClient } from '../utils/supabase/client'
 
 type MovementStatusType = 'RESIDENZA' | 'SEDE_CENTRALE' | 'TRASFERTA' | 'SPOSTAMENTO'
@@ -184,8 +184,19 @@ function IconSend({ className = 'w-4 h-4' }: { className?: string }) {
   )
 }
 
+function IconTrash({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <line x1="10" y1="11" x2="10" y2="17" />
+      <line x1="14" y1="11" x2="14" y2="17" />
+    </svg>
+  )
+}
+
 export default function PrincipalMovementTracker({ userRole }: PrincipalMovementTrackerProps) {
-  const supabase = createClient()
+  const supabase = useMemo(() => createClient(), [])
 
   const [authorizedRole, setAuthorizedRole] = useState<'admin' | 'operator' | null>(null)
   const [operatorDisplayName, setOperatorDisplayName] = useState<string>('Operatore')
@@ -199,6 +210,12 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
 
   const [isFormOpen, setIsFormOpen] = useState<boolean>(false)
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false)
+
+  // Stati eliminazione riservati esclusivamente all'account Admin
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [confirmClearAll, setConfirmClearAll] = useState<boolean>(false)
+  const [clearingAll, setClearingAll] = useState<boolean>(false)
 
   const [statusType, setStatusType] = useState<MovementStatusType>('SEDE_CENTRALE')
   const [trasfertaLocation, setTrasfertaLocation] = useState<string>('')
@@ -278,7 +295,7 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
         .from('principal_movements')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(10)
+        .limit(20)
 
       if (!error && data) {
         setMovements(data as PrincipalMovement[])
@@ -296,7 +313,7 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
       .channel('principal-movements-realtime')
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'principal_movements' },
+        { event: '*', schema: 'public', table: 'principal_movements' },
         () => {
           fetchMovements()
         }
@@ -307,6 +324,19 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
       supabase.removeChannel(channel)
     }
   }, [authorizedRole, fetchMovements, supabase])
+
+  // Reset automatico della conferma eliminazione dopo 5 secondi
+  useEffect(() => {
+    if (!confirmDeleteId) return
+    const timer = setTimeout(() => setConfirmDeleteId(null), 5000)
+    return () => clearTimeout(timer)
+  }, [confirmDeleteId])
+
+  useEffect(() => {
+    if (!confirmClearAll) return
+    const timer = setTimeout(() => setConfirmClearAll(false), 5000)
+    return () => clearTimeout(timer)
+  }, [confirmClearAll])
 
   async function geocodePlace(placeQuery: string): Promise<{ lat: number; lon: number } | null> {
     try {
@@ -425,10 +455,83 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
     }
   }
 
+  // Eliminazione singola riga (solo Admin)
+  async function handleDeleteSingleMovement(movementId: string) {
+    if (authorizedRole !== 'admin' || deletingId) return
+
+    if (confirmDeleteId !== movementId) {
+      setConfirmDeleteId(movementId)
+      return
+    }
+
+    setConfirmDeleteId(null)
+    setDeletingId(movementId)
+    setFeedback(null)
+
+    try {
+      const { error } = await supabase
+        .from('principal_movements')
+        .delete()
+        .eq('id', movementId)
+
+      if (error) {
+        throw new Error(error.message)
+      }
+
+      setMovements((prev) => prev.filter((m) => m.id !== movementId))
+      setFeedback({
+        type: 'ok',
+        text: 'Voce eliminata dallo storico movimenti.',
+      })
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Errore durante eliminazione record.'
+      setFeedback({ type: 'err', text: msg })
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
+  // Svuotamento completo storico (solo Admin)
+  async function handleClearAllHistory() {
+    if (authorizedRole !== 'admin' || clearingAll) return
+
+    if (!confirmClearAll) {
+      setConfirmClearAll(true)
+      return
+    }
+
+    setConfirmClearAll(false)
+    setClearingAll(true)
+    setFeedback(null)
+
+    try {
+      const { error } = await supabase
+        .from('principal_movements')
+        .delete()
+        .not('id', 'is', null)
+
+      if (error) {
+        throw new Error(error.message)
+      }
+
+      setMovements([])
+      setFeedback({
+        type: 'ok',
+        text: 'Storico movimenti R.S. svuotato completamente.',
+      })
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Errore durante lo svuotamento dello storico.'
+      setFeedback({ type: 'err', text: msg })
+    } finally {
+      setClearingAll(false)
+    }
+  }
+
   if (checkingAuth || !authorizedRole) {
     return null
   }
 
+  const isAdmin = authorizedRole === 'admin'
   const latest = movements[0] || null
 
   function getStatusBadge(status: MovementStatusType) {
@@ -778,16 +881,42 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
       )}
 
       {isHistoryOpen && (
-        <div className="p-4 sm:p-5 bg-slate-950/50 space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-            Cronologia ultimi spostamenti registrati
-          </p>
+        <div className="p-4 sm:p-5 bg-slate-950/50 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Cronologia ultimi spostamenti registrati
+            </p>
+
+            {isAdmin && movements.length > 0 && (
+              <button
+                type="button"
+                disabled={clearingAll}
+                onClick={handleClearAllHistory}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition disabled:opacity-50 ${
+                  confirmClearAll
+                    ? 'bg-rose-600 hover:bg-rose-500 text-white border-rose-400 animate-pulse'
+                    : 'bg-rose-950/50 hover:bg-rose-900/70 text-rose-300 border-rose-800/70'
+                }`}
+              >
+                <IconTrash className="w-3.5 h-3.5" />
+                {clearingAll
+                  ? 'Eliminazione in corso...'
+                  : confirmClearAll
+                  ? 'Conferma Svuota Tutto?'
+                  : 'Svuota Storico'}
+              </button>
+            )}
+          </div>
+
           {movements.length === 0 ? (
             <p className="text-xs text-slate-500">Nessun record in archivio.</p>
           ) : (
             <div className="divide-y divide-slate-800/80 border border-slate-800 rounded-lg overflow-hidden">
               {movements.map((item) => {
                 const badge = getStatusBadge(item.status_type)
+                const isConfirmingRow = confirmDeleteId === item.id
+                const isDeletingRow = deletingId === item.id
+
                 return (
                   <div
                     key={item.id}
@@ -814,12 +943,31 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
                       )}
                     </div>
 
-                    <div className="text-slate-400 sm:text-right shrink-0">
-                      <div>{formatRomeTimestamp(item.created_at)}</div>
-                      <div className="text-[11px] text-slate-500">
-                        {item.vehicle_asset ? `${item.vehicle_asset} • ` : ''}
-                        {item.recorded_by_name || 'Operatore'}
+                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                      <div className="text-slate-400 sm:text-right">
+                        <div>{formatRomeTimestamp(item.created_at)}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {item.vehicle_asset ? `${item.vehicle_asset} • ` : ''}
+                          {item.recorded_by_name || 'Operatore'}
+                        </div>
                       </div>
+
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          disabled={isDeletingRow}
+                          onClick={() => handleDeleteSingleMovement(item.id)}
+                          title="Elimina movimento (solo Admin)"
+                          className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md border text-[11px] font-semibold transition disabled:opacity-50 ${
+                            isConfirmingRow
+                              ? 'bg-rose-600 text-white border-rose-400 animate-pulse'
+                              : 'bg-slate-800/80 hover:bg-rose-950/70 text-slate-400 hover:text-rose-300 border-slate-700 hover:border-rose-800'
+                          }`}
+                        >
+                          <IconTrash className="w-3.5 h-3.5" />
+                          {isDeletingRow ? '...' : isConfirmingRow ? 'Conferma?' : ''}
+                        </button>
+                      )}
                     </div>
                   </div>
                 )
