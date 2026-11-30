@@ -1,24 +1,7 @@
-'use client'
+ 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react'
 import { createClient } from '../utils/supabase/client'
-import {
-  MapPin,
-  Navigation,
-  Building2,
-  Home,
-  Plane,
-  Car,
-  Clock,
-  Send,
-  History,
-  ChevronDown,
-  ChevronUp,
-  CheckCircle2,
-  RefreshCw,
-  UserCheck,
-  Shield,
-} from 'lucide-react'
 
 type MovementStatusType = 'RESIDENZA' | 'SEDE_CENTRALE' | 'TRASFERTA' | 'SPOSTAMENTO'
 
@@ -65,6 +48,142 @@ const VEHICLE_ASSETS = [
   'Non specificato',
 ]
 
+function IconShield({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+    </svg>
+  )
+}
+
+function IconHome({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <polyline points="9 22 9 12 15 12 15 22" />
+    </svg>
+  )
+}
+
+function IconBuilding({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
+      <path d="M9 22v-4h6v4" />
+      <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01" />
+    </svg>
+  )
+}
+
+function IconNavigation({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <polygon points="3 11 22 2 13 21 11 13 3 11" />
+    </svg>
+  )
+}
+
+function IconPlane({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+    </svg>
+  )
+}
+
+function IconClock({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
+    </svg>
+  )
+}
+
+function IconCar({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
+      <circle cx="7" cy="17" r="2" />
+      <path d="M9 17h6" />
+      <circle cx="17" cy="17" r="2" />
+    </svg>
+  )
+}
+
+function IconUserCheck({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+      <circle cx="8.5" cy="7" r="4" />
+      <polyline points="17 11 19 13 23 9" />
+    </svg>
+  )
+}
+
+function IconRefresh({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <polyline points="23 4 23 10 17 10" />
+      <polyline points="1 20 1 14 7 14" />
+      <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+    </svg>
+  )
+}
+
+function IconHistory({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M12 7v5l4 2" />
+    </svg>
+  )
+}
+
+function IconChevronDown({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  )
+}
+
+function IconChevronUp({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <polyline points="18 15 12 9 6 15" />
+    </svg>
+  )
+}
+
+function IconMapPin({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+      <circle cx="12" cy="10" r="3" />
+    </svg>
+  )
+}
+
+function IconCheckCircle({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+      <polyline points="22 4 12 14.01 9 11.01" />
+    </svg>
+  )
+}
+
+function IconSend({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <line x1="22" y1="2" x2="11" y2="13" />
+      <polygon points="22 2 15 22 11 13 2 9 22 2" />
+    </svg>
+  )
+}
+
 export default function PrincipalMovementTracker({ userRole }: PrincipalMovementTrackerProps) {
   const supabase = createClient()
 
@@ -78,7 +197,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
   const [saving, setSaving] = useState<boolean>(false)
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
 
-  // Form states
   const [isFormOpen, setIsFormOpen] = useState<boolean>(false)
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false)
 
@@ -91,7 +209,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
   const [notes, setNotes] = useState<string>('')
   const [notifyTelegram, setNotifyTelegram] = useState<boolean>(false)
 
-  // Verifica ruolo: blocca rigorosamente l'account executive (R.S.)
   useEffect(() => {
     let active = true
 
@@ -132,7 +249,7 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
         const isActive = profile?.is_active !== false
 
         if (isActive && (dbRole === 'admin' || dbRole === 'operator')) {
-          setAuthorizedRole(dbRole)
+          setAuthorizedRole(dbRole as 'admin' | 'operator')
           setCurrentUserId(user.id)
           const name = profile?.full_name || profile?.email || user.email || 'Operatore'
           const label = profile?.callsign ? `[${profile.callsign}] ${name}` : name
@@ -191,7 +308,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
     }
   }, [authorizedRole, fetchMovements, supabase])
 
-  // Geocodifica automatica per Trasferta o Destinazione Spostamento
   async function geocodePlace(placeQuery: string): Promise<{ lat: number; lon: number } | null> {
     try {
       const cleanQuery = placeQuery.split('-')[0].split(',')[0].trim()
@@ -309,7 +425,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
     }
   }
 
-  // Nessun rendering se utente non verificato o se è l'account Executive (R.S.)
   if (checkingAuth || !authorizedRole) {
     return null
   }
@@ -322,25 +437,25 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
         return {
           label: 'IN RESIDENZA',
           classes: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
-          icon: <Home className="w-4 h-4 text-emerald-400" />,
+          icon: <IconHome className="w-4 h-4 text-emerald-400" />,
         }
       case 'SEDE_CENTRALE':
         return {
           label: 'SEDE CENTRALE [HQ-EUR]',
           classes: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
-          icon: <Building2 className="w-4 h-4 text-sky-400" />,
+          icon: <IconBuilding className="w-4 h-4 text-sky-400" />,
         }
       case 'SPOSTAMENTO':
         return {
           label: 'IN SPOSTAMENTO',
           classes: 'bg-amber-500/20 text-amber-300 border-amber-500/50 animate-pulse',
-          icon: <Navigation className="w-4 h-4 text-amber-400" />,
+          icon: <IconNavigation className="w-4 h-4 text-amber-400" />,
         }
       case 'TRASFERTA':
         return {
           label: 'IN TRASFERTA',
           classes: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
-          icon: <Plane className="w-4 h-4 text-purple-400" />,
+          icon: <IconPlane className="w-4 h-4 text-purple-400" />,
         }
     }
   }
@@ -359,12 +474,11 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
 
   return (
     <section className="mb-6 rounded-xl border border-slate-800 bg-slate-900/90 shadow-lg overflow-hidden">
-      {/* Header & Stato Attuale R.S. */}
       <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-800/80">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">
-              <Shield className="w-3.5 h-3.5 text-amber-400" />
+              <IconShield className="w-3.5 h-3.5 text-amber-400" />
               Localizzazione & Movimenti R.S.
             </span>
             <span className="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
@@ -392,7 +506,7 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
                   : latest.location_label}
                 {latest.status_type === 'SPOSTAMENTO' && latest.eta_label && (
                   <span className="ml-2 inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                    <Clock className="w-3 h-3" />
+                    <IconClock className="w-3 h-3" />
                     ETA {latest.eta_label}
                   </span>
                 )}
@@ -400,12 +514,12 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
               <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
                 {latest.vehicle_asset && (
                   <span className="inline-flex items-center gap-1 text-slate-300">
-                    <Car className="w-3.5 h-3.5 text-slate-400" />
+                    <IconCar className="w-3.5 h-3.5 text-slate-400" />
                     Assetto: <strong>{latest.vehicle_asset}</strong>
                   </span>
                 )}
                 <span className="inline-flex items-center gap-1">
-                  <UserCheck className="w-3.5 h-3.5 text-slate-400" />
+                  <IconUserCheck className="w-3.5 h-3.5 text-slate-400" />
                   Aggiornato: {formatRomeTimestamp(latest.created_at)}
                   {latest.recorded_by_name ? ` (${latest.recorded_by_name})` : ''}
                 </span>
@@ -419,7 +533,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
           )}
         </div>
 
-        {/* Azioni rapide */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
@@ -427,7 +540,7 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
             title="Aggiorna stato"
             className="p-2 rounded-lg border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white transition"
           >
-            <RefreshCw className={`w-4 h-4 ${loadingData ? 'animate-spin' : ''}`} />
+            <IconRefresh className={`w-4 h-4 ${loadingData ? 'animate-spin' : ''}`} />
           </button>
 
           <button
@@ -435,12 +548,12 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
             onClick={() => setIsHistoryOpen((prev) => !prev)}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 hover:bg-slate-800 transition"
           >
-            <History className="w-4 h-4 text-slate-400" />
+            <IconHistory className="w-4 h-4 text-slate-400" />
             Storico ({movements.length})
             {isHistoryOpen ? (
-              <ChevronUp className="w-3.5 h-3.5" />
+              <IconChevronUp className="w-3.5 h-3.5" />
             ) : (
-              <ChevronDown className="w-3.5 h-3.5" />
+              <IconChevronDown className="w-3.5 h-3.5" />
             )}
           </button>
 
@@ -452,13 +565,12 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
             }}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition shadow-sm"
           >
-            <MapPin className="w-4 h-4" />
+            <IconMapPin className="w-4 h-4" />
             {isFormOpen ? 'Chiudi Modulo' : 'Registra Posizione / Movimento'}
           </button>
         </div>
       </div>
 
-      {/* Messaggio conferma / errore */}
       {feedback && (
         <div
           className={`px-4 py-2.5 text-xs flex items-center justify-between border-b ${
@@ -468,7 +580,7 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
           }`}
         >
           <span className="inline-flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <IconCheckCircle className="w-4 h-4 shrink-0" />
             {feedback.text}
           </span>
           <button
@@ -481,14 +593,12 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
         </div>
       )}
 
-      {/* Form Registrazione Nuovo Movimento */}
       {isFormOpen && (
         <form
           onSubmit={handleSaveMovement}
           className="p-4 sm:p-5 bg-slate-950/70 border-b border-slate-800 space-y-4"
         >
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Menu a tendina Stato / Posizione */}
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                 Stato / Posizione R.S.
@@ -505,7 +615,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
               </select>
             </div>
 
-            {/* Assetto / Mezzo */}
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                 Assetto / Vettore
@@ -523,7 +632,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
               </select>
             </div>
 
-            {/* Note operative */}
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                 Note Operative (opzionale)
@@ -538,7 +646,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
             </div>
           </div>
 
-          {/* Campi condizionali: TRASFERTA */}
           {statusType === 'TRASFERTA' && (
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-purple-300 mb-1.5">
@@ -558,7 +665,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
             </div>
           )}
 
-          {/* Campi condizionali: SPOSTAMENTO */}
           {statusType === 'SPOSTAMENTO' && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-3 rounded-lg border border-amber-500/30 bg-amber-500/5">
               <div>
@@ -639,7 +745,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
             </div>
           )}
 
-          {/* Footer Form: Toggle Telegram + Conferma */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
             <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
               <input
@@ -648,7 +753,7 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
                 onChange={(e) => setNotifyTelegram(e.target.checked)}
                 className="rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500"
               />
-              <Send className="w-3.5 h-3.5 text-sky-400" />
+              <IconSend className="w-3.5 h-3.5 text-sky-400" />
               Invia flash immediato sul canale Telegram operativo
             </label>
 
@@ -672,7 +777,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
         </form>
       )}
 
-      {/* Drawer Storico Movimenti */}
       {isHistoryOpen && (
         <div className="p-4 sm:p-5 bg-slate-950/50 space-y-2">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
