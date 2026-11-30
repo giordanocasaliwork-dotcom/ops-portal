@@ -13,6 +13,7 @@ interface PrincipalMovement {
   origin_label: string | null
   destination_label: string | null
   eta_label: string | null
+  eta_alert_sent_at?: string | null
   vehicle_asset: string | null
   notes: string | null
   latitude: number | null
@@ -96,6 +97,16 @@ function IconClock({ className = 'w-4 h-4' }: { className?: string }) {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
       <circle cx="12" cy="12" r="10" />
       <polyline points="12 6 12 12 16 14" />
+    </svg>
+  )
+}
+
+function IconAlertTriangle({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+      <line x1="12" y1="9" x2="12" y2="13" />
+      <line x1="12" y1="17" x2="12.01" y2="17" />
     </svg>
   )
 }
@@ -195,6 +206,85 @@ function IconTrash({ className = 'w-4 h-4' }: { className?: string }) {
   )
 }
 
+function getRomeWallEpochMs(dateInput: Date): number {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Rome',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(dateInput)
+
+  const getVal = (type: string) => Number(parts.find((p) => p.type === type)?.value || 0)
+  return Date.UTC(
+    getVal('year'),
+    getVal('month') - 1,
+    getVal('day'),
+    getVal('hour') === 24 ? 0 : getVal('hour'),
+    getVal('minute'),
+    getVal('second')
+  )
+}
+
+function computeEtaWatchdogState(
+  movement: PrincipalMovement | null,
+  nowTick: number
+): { state: 'NONE' | 'ACTIVE' | 'GRACE' | 'OVERDUE'; label: string } {
+  if (!movement || movement.status_type !== 'SPOSTAMENTO' || !movement.eta_label) {
+    return { state: 'NONE', label: '' }
+  }
+
+  const trimmedEta = movement.eta_label.trim()
+  const match = trimmedEta.match(/^(\d{1,2}):(\d{2})$/)
+  if (!match) return { state: 'NONE', label: '' }
+
+  const etaHour = Number(match[1])
+  const etaMin = Number(match[2])
+
+  const createdDate = new Date(movement.created_at)
+  const createdWallMs = getRomeWallEpochMs(createdDate)
+  const createdWallDate = new Date(createdWallMs)
+
+  let etaWallMs = Date.UTC(
+    createdWallDate.getUTCFullYear(),
+    createdWallDate.getUTCMonth(),
+    createdWallDate.getUTCDate(),
+    etaHour,
+    etaMin,
+    0
+  )
+
+  if (etaWallMs < createdWallMs - 2 * 3600_000) {
+    etaWallMs += 24 * 3600_000
+  }
+
+  const deadlineWallMs = etaWallMs + 5 * 60_000
+  const nowWallMs = getRomeWallEpochMs(new Date(nowTick))
+
+  if (movement.eta_alert_sent_at || nowWallMs >= deadlineWallMs) {
+    return {
+      state: 'OVERDUE',
+      label: `ALLERTA ETA ${trimmedEta} SUPERATO (+5m) — VERIFICA POSIZIONE`,
+    }
+  }
+
+  if (nowWallMs >= etaWallMs) {
+    const minsLeft = Math.max(1, Math.ceil((deadlineWallMs - nowWallMs) / 60_000))
+    return {
+      state: 'GRACE',
+      label: `ETA ${trimmedEta} RAGGIUNTO • Alert Telegram tra ${minsLeft} min`,
+    }
+  }
+
+  return {
+    state: 'ACTIVE',
+    label: `Watchdog ETA +5m attivo (${trimmedEta})`,
+  }
+}
+
 export default function PrincipalMovementTracker({ userRole }: PrincipalMovementTrackerProps) {
   const supabase = useMemo(() => createClient(), [])
 
@@ -207,11 +297,11 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
   const [loadingData, setLoadingData] = useState<boolean>(true)
   const [saving, setSaving] = useState<boolean>(false)
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [nowTick, setNowTick] = useState<number>(() => Date.now())
 
   const [isFormOpen, setIsFormOpen] = useState<boolean>(false)
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false)
 
-  // Stati eliminazione riservati esclusivamente all'account Admin
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [confirmClearAll, setConfirmClearAll] = useState<boolean>(false)
@@ -225,6 +315,11 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
   const [vehicleAsset, setVehicleAsset] = useState<string>('Executive')
   const [notes, setNotes] = useState<string>('')
   const [notifyTelegram, setNotifyTelegram] = useState<boolean>(false)
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowTick(Date.now()), 15000)
+    return () => clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -325,7 +420,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
     }
   }, [authorizedRole, fetchMovements, supabase])
 
-  // Reset automatico della conferma eliminazione dopo 5 secondi
   useEffect(() => {
     if (!confirmDeleteId) return
     const timer = setTimeout(() => setConfirmDeleteId(null), 5000)
@@ -455,7 +549,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
     }
   }
 
-  // Eliminazione singola riga (solo Admin)
   async function handleDeleteSingleMovement(movementId: string) {
     if (authorizedRole !== 'admin' || deletingId) return
 
@@ -491,7 +584,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
     }
   }
 
-  // Svuotamento completo storico (solo Admin)
   async function handleClearAllHistory() {
     if (authorizedRole !== 'admin' || clearingAll) return
 
@@ -533,6 +625,7 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
 
   const isAdmin = authorizedRole === 'admin'
   const latest = movements[0] || null
+  const watchdog = computeEtaWatchdogState(latest, nowTick)
 
   function getStatusBadge(status: MovementStatusType) {
     switch (status) {
@@ -576,7 +669,25 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
   const currentBadge = latest ? getStatusBadge(latest.status_type) : null
 
   return (
-    <section className="mb-6 rounded-xl border border-slate-800 bg-slate-900/90 shadow-lg overflow-hidden">
+    <section
+      className={`mb-6 rounded-xl border shadow-lg overflow-hidden ${
+        watchdog.state === 'OVERDUE'
+          ? 'border-rose-500 bg-rose-950/20'
+          : 'border-slate-800 bg-slate-900/90'
+      }`}
+    >
+      {watchdog.state === 'OVERDUE' && (
+        <div className="px-4 py-2.5 bg-rose-600 text-white text-xs font-bold uppercase tracking-wide flex flex-wrap items-center justify-between gap-2 animate-pulse">
+          <span className="inline-flex items-center gap-2">
+            <IconAlertTriangle className="w-4 h-4 shrink-0" />
+            {watchdog.label}
+          </span>
+          <span className="text-[11px] font-normal">
+            Aggiorna la posizione all&apos;arrivo per disattivare l&apos;allerta
+          </span>
+        </div>
+      )}
+
       <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-800/80">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -593,6 +704,18 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
               >
                 {currentBadge.icon}
                 {currentBadge.label}
+              </span>
+            )}
+            {watchdog.state === 'ACTIVE' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                <IconClock className="w-3 h-3" />
+                {watchdog.label}
+              </span>
+            )}
+            {watchdog.state === 'GRACE' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/50 animate-pulse">
+                <IconClock className="w-3 h-3" />
+                {watchdog.label}
               </span>
             )}
           </div>
@@ -844,6 +967,9 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
                   onChange={(e) => setEtaLabel(e.target.value)}
                   className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none"
                 />
+                <p className="mt-1 text-[10px] text-amber-200/70">
+                  Se superato di 5 min senza aggiornamento, parte alert Telegram automatico.
+                </p>
               </div>
             </div>
           )}
