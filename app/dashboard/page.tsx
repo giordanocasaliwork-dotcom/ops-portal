@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '../../utils/supabase/client'
 import AdminWeatherHazardPanel from '../../components/AdminWeatherHazardPanel'
+import TrafficMonitor from '../../components/TrafficMonitor'
 import MissionBoard, { Mission } from '../../components/MissionBoard'
 import ExecutiveAppointments, {
   ExecutiveAppointment,
@@ -720,6 +721,9 @@ export default function DashboardPage() {
             onAuditUpdated={handleControlRoomSync}
           />
         )}
+
+        {/* 2B. VIABILITA' STRADALE H24 (RAGGIO 50 KM) */}
+        {!isExecutive && <TrafficMonitor userEmail={user.email || ''} />}
 
         {/* 3. AGENDA DIREZIONALE, FLOTTA & RISK ASSESSMENT */}
         {!isExecutive && (
