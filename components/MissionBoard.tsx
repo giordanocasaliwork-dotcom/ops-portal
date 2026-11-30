@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '../utils/supabase/client'
+import VehicleRemindersPanel from './VehicleRemindersPanel'
 
 export interface RouteLeg {
   leg_number: number
@@ -2345,6 +2346,7 @@ export default function MissionBoard({
 
   const handleAddVehicle = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!isAdmin) return
     setLoading(true)
     setError(null)
 
@@ -2386,6 +2388,7 @@ export default function MissionBoard({
   }
 
   const handleDeleteVehicle = async (veh: Vehicle) => {
+    if (!isAdmin) return
     const { error: delErr } = await supabase.from('vehicles').delete().eq('id', veh.id)
     if (delErr) {
       setError('Impossibile rimuovere il mezzo dalla flotta.')
@@ -2837,7 +2840,7 @@ export default function MissionBoard({
             <th className="px-3.5 py-2.5">Modello</th>
             <th className="px-3.5 py-2.5">Targa</th>
             <th className="px-3.5 py-2.5">Categoria</th>
-            <th className="px-3.5 py-2.5 text-right">Azioni</th>
+            {isAdmin && <th className="px-3.5 py-2.5 text-right">Azioni</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-neutral-800/70">
@@ -2859,15 +2862,17 @@ export default function MissionBoard({
                     {normCat}
                   </span>
                 </td>
-                <td className="px-3.5 py-2.5 text-right">
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteVehicle(v)}
-                    className="text-red-400 hover:text-red-300 text-xs font-semibold uppercase"
-                  >
-                    Rimuovi
-                  </button>
-                </td>
+                {isAdmin && (
+                  <td className="px-3.5 py-2.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteVehicle(v)}
+                      className="text-red-400 hover:text-red-300 text-xs font-semibold uppercase"
+                    >
+                      Rimuovi
+                    </button>
+                  </td>
+                )}
               </tr>
             )
           })}
@@ -2938,6 +2943,20 @@ export default function MissionBoard({
                 </button>
               ))}
 
+              <button
+                type="button"
+                onClick={() => {
+                  setShowFleet(!showFleet)
+                  if (!showFleet) {
+                    resetMissionForm()
+                    setShowMorningBrief(false)
+                  }
+                }}
+                className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition font-semibold"
+              >
+                {showFleet ? 'Chiudi Flotta' : `Flotta (${vehicles.length})`}
+              </button>
+
               {isAdmin && (
                 <>
                   <button
@@ -2952,19 +2971,6 @@ export default function MissionBoard({
                     className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-amber-300 border border-amber-700/80 text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition font-semibold"
                   >
                     {showMorningBrief ? 'Chiudi Briefing' : 'Morning Briefing'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowFleet(!showFleet)
-                      if (!showFleet) {
-                        resetMissionForm()
-                        setShowMorningBrief(false)
-                      }
-                    }}
-                    className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition font-semibold"
-                  >
-                    {showFleet ? 'Chiudi Flotta' : `Flotta (${vehicles.length})`}
                   </button>
                   <button
                     type="button"
@@ -3062,7 +3068,7 @@ export default function MissionBoard({
             </div>
           )}
 
-          {isAdmin && showFleet && (
+          {showFleet && (
             <div className="mt-5 p-4 sm:p-5 bg-neutral-950 border border-neutral-800 rounded-xl space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-neutral-800 pb-3">
                 <div>
@@ -3070,7 +3076,7 @@ export default function MissionBoard({
                     Registro Flotta &amp; Assetti Mobili
                   </div>
                   <p className="text-xs text-neutral-400 mt-0.5">
-                    Gestione e filtro parco auto per tipologia operativa (Blindate, Scorta, Executive, Low-Profile)
+                    Gestione parco auto per tipologia operativa, scadenziario manutenzioni e checklist controlli SOP
                   </p>
                 </div>
                 <button
@@ -3082,49 +3088,51 @@ export default function MissionBoard({
                 </button>
               </div>
 
-              <form onSubmit={handleAddVehicle} className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-                <input
-                  type="text"
-                  required
-                  value={vehCallsign}
-                  onChange={(e) => setVehCallsign(e.target.value.toUpperCase())}
-                  placeholder="Callsign (es. UNIT-01)"
-                  className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white uppercase"
-                />
-                <input
-                  type="text"
-                  required
-                  value={vehModel}
-                  onChange={(e) => setVehModel(e.target.value)}
-                  placeholder="Modello (es. Mercedes V-Class)"
-                  className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                />
-                <input
-                  type="text"
-                  required
-                  value={vehPlate}
-                  onChange={(e) => setVehPlate(e.target.value.toUpperCase())}
-                  placeholder="Targa (es. GH123AB)"
-                  className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white uppercase"
-                />
-                <select
-                  value={vehCategory}
-                  onChange={(e) => setVehCategory(e.target.value)}
-                  className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
-                >
-                  <option value="Blindate">Blindate (B6/B7)</option>
-                  <option value="Scorta">Scorta / Supporto</option>
-                  <option value="Executive">Executive Sedan / Van</option>
-                  <option value="Low-Profile">Low-Profile / Civile</option>
-                </select>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="min-h-[42px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase rounded-lg px-4 py-2 transition"
-                >
-                  + Aggiungi Mezzo
-                </button>
-              </form>
+              {isAdmin && (
+                <form onSubmit={handleAddVehicle} className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={vehCallsign}
+                    onChange={(e) => setVehCallsign(e.target.value.toUpperCase())}
+                    placeholder="Callsign (es. UNIT-01)"
+                    className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white uppercase"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={vehModel}
+                    onChange={(e) => setVehModel(e.target.value)}
+                    placeholder="Modello (es. Mercedes V-Class)"
+                    className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={vehPlate}
+                    onChange={(e) => setVehPlate(e.target.value.toUpperCase())}
+                    placeholder="Targa (es. GH123AB)"
+                    className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white uppercase"
+                  />
+                  <select
+                    value={vehCategory}
+                    onChange={(e) => setVehCategory(e.target.value)}
+                    className="bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  >
+                    <option value="Blindate">Blindate (B6/B7)</option>
+                    <option value="Scorta">Scorta / Supporto</option>
+                    <option value="Executive">Executive Sedan / Van</option>
+                    <option value="Low-Profile">Low-Profile / Civile</option>
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="min-h-[42px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase rounded-lg px-4 py-2 transition"
+                  >
+                    + Aggiungi Mezzo
+                  </button>
+                </form>
+              )}
 
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-1">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -3210,6 +3218,14 @@ export default function MissionBoard({
                   Nessun mezzo trovato per il filtro selezionato.
                 </p>
               )}
+
+              {/* SCADENZIARIO MANUTENZIONI & CHECKLIST SOP PARCO AUTO */}
+              <VehicleRemindersPanel
+                key={vehicles.length}
+                isAdmin={isAdmin}
+                userEmail={userEmail}
+                onAuditUpdated={onAuditUpdated}
+              />
             </div>
           )}
 
