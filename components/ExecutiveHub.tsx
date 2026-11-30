@@ -8,7 +8,16 @@ export interface ExecutiveContactOption {
   full_name: string
   organization: string | null
   role_title: string | null
-  access_tier: 'ACCESSO DIRETTO' | 'FILTRO SEGRETERIA' | 'RISERVATO / BLOCCO'
+  access_tier:
+    | 'ACCESSO DIRETTO'
+    | 'FILTRO SEGRETERIA'
+    | 'RISERVATO / BLOCCO'
+    | 'NON GRADITO / DIVIETO ACCESSO'
+  is_unwanted?: boolean
+  alert_level?: 'BASSO' | 'MEDIO' | 'ALTO' | 'CRITICO' | null
+  physical_description?: string | null
+  known_locations?: string | null
+  security_directive?: string | null
 }
 
 export interface VipPreference {
@@ -112,6 +121,10 @@ function isSiteGatekeepingEligible(rawType: string): boolean {
   return (GATEKEEPING_ELIGIBLE_CATEGORIES as readonly string[]).includes(normalized)
 }
 
+function isContactUnwanted(c: ExecutiveContactOption): boolean {
+  return Boolean(c.is_unwanted) || c.access_tier === 'NON GRADITO / DIVIETO ACCESSO'
+}
+
 function getErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error && err.message) return err.message
   if (typeof err === 'object' && err !== null && 'message' in err) {
@@ -175,23 +188,42 @@ export default function ExecutiveHub({ userEmail, onAuditUpdated }: ExecutiveHub
   const [prefDetails, setPrefDetails] = useState('')
 
   const loadExecutiveData = useCallback(async () => {
-    const [sitesRes, contactsRes, prefsRes] = await Promise.all([
+    const [sitesRes, contactsExtRes, prefsRes] = await Promise.all([
       supabase.from('operational_sites').select('*').order('callsign', { ascending: true }),
       supabase
         .from('executive_contacts')
-        .select('id, full_name, organization, role_title, access_tier')
+        .select(
+          'id, full_name, organization, role_title, access_tier, is_unwanted, alert_level, physical_description, known_locations, security_directive'
+        )
         .order('full_name', { ascending: true }),
       supabase.from('vip_preferences').select('*').order('category', { ascending: true }),
     ])
 
     if (sitesRes.data) setSites(sitesRes.data as OperationalSite[])
-    if (contactsRes.data) setContacts(contactsRes.data as ExecutiveContactOption[])
+
+    if (contactsExtRes.data) {
+      setContacts(contactsExtRes.data as ExecutiveContactOption[])
+    } else if (contactsExtRes.error) {
+      const fallbackRes = await supabase
+        .from('executive_contacts')
+        .select('id, full_name, organization, role_title, access_tier')
+        .order('full_name', { ascending: true })
+      if (fallbackRes.data) {
+        setContacts(fallbackRes.data as ExecutiveContactOption[])
+      }
+    }
+
     if (prefsRes.data) setPreferences(prefsRes.data as VipPreference[])
   }, [supabase])
 
   useEffect(() => {
     loadExecutiveData()
   }, [loadExecutiveData])
+
+  const unwantedContacts = useMemo(
+    () => contacts.filter((c) => isContactUnwanted(c)),
+    [contacts]
+  )
 
   const getSiteMapsHref = (site: OperationalSite) => {
     if (site.maps_url && site.maps_url.trim().startsWith('http')) {
@@ -615,6 +647,9 @@ export default function ExecutiveHub({ userEmail, onAuditUpdated }: ExecutiveHub
   )
 
   const tierBadge = (tier: ExecutiveContactOption['access_tier']) => {
+    if (tier === 'NON GRADITO / DIVIETO ACCESSO') {
+      return 'bg-red-600/30 text-red-200 border-red-500 font-extrabold'
+    }
     if (tier === 'ACCESSO DIRETTO') {
       return 'bg-emerald-950/80 text-emerald-300 border-emerald-600'
     }
@@ -859,6 +894,52 @@ export default function ExecutiveHub({ userEmail, onAuditUpdated }: ExecutiveHub
           {/* TAB 1: GATEKEEPING PER LUOGO */}
           {activeTab === 'gatekeeping' && (
             <div className="space-y-4">
+              {/* Banner automatico Soggetti NON Graditi interdetti su TUTTE le sedi */}
+              {unwantedContacts.length > 0 && (
+                <div className="p-4 bg-red-950/45 border-2 border-red-600/80 rounded-xl space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded bg-red-600 text-white text-xs font-extrabold uppercase tracking-wider">
+                      Divieto di Accesso Permanente • Tutte le Sedi ({unwantedContacts.length})
+                    </span>
+                    <span className="text-xs text-red-200">
+                      Respingere a qualsiasi varco/reception e segnalare immediatamente
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {unwantedContacts.map((u) => (
+                      <div
+                        key={u.id}
+                        className="p-3 rounded-lg bg-neutral-950/90 border border-red-800/70 text-xs space-y-1"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-sm text-white">{u.full_name}</span>
+                          {u.alert_level && (
+                            <span className="px-2 py-0.5 rounded bg-red-600/30 border border-red-500 text-red-200 font-bold uppercase text-[10px]">
+                              Allerta {u.alert_level}
+                            </span>
+                          )}
+                        </div>
+                        {(u.organization || u.role_title) && (
+                          <div className="text-neutral-300">
+                            {[u.organization, u.role_title].filter(Boolean).join(' — ')}
+                          </div>
+                        )}
+                        {u.physical_description && (
+                          <div className="text-amber-200">
+                            <strong>Identificativi / Mezzo:</strong> {u.physical_description}
+                          </div>
+                        )}
+                        {u.security_directive && (
+                          <div className="text-red-200">
+                            <strong>Disposizione:</strong> {u.security_directive}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="p-3.5 bg-neutral-950 border border-amber-800/50 rounded-xl text-xs sm:text-sm text-neutral-300">
                 Il <strong>Gatekeeping per Luogo</strong> si applica esclusivamente a{' '}
                 <span className="text-amber-300 font-semibold">
@@ -1000,12 +1081,15 @@ export default function ExecutiveHub({ userEmail, onAuditUpdated }: ExecutiveHub
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto p-2.5 bg-neutral-900 border border-neutral-800 rounded-lg">
                           {contacts.map((c) => {
                             const checked = gkContactIdsInput.includes(c.id)
+                            const unwanted = isContactUnwanted(c)
                             return (
                               <label
                                 key={c.id}
                                 className={
                                   'flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer transition text-xs ' +
-                                  (checked
+                                  (unwanted
+                                    ? 'bg-red-950/35 border-red-700 text-red-100'
+                                    : checked
                                     ? 'bg-amber-950/35 border-amber-600 text-white'
                                     : 'bg-neutral-950 border-neutral-800 text-neutral-300 hover:border-neutral-700')
                                 }
@@ -1399,12 +1483,15 @@ export default function ExecutiveHub({ userEmail, onAuditUpdated }: ExecutiveHub
                           <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto p-2.5 bg-neutral-950 border border-neutral-800 rounded-lg">
                             {contacts.map((c) => {
                               const checked = siteGkContactIds.includes(c.id)
+                              const unwanted = isContactUnwanted(c)
                               return (
                                 <label
                                   key={c.id}
                                   className={
                                     'inline-flex items-center gap-2 px-2.5 py-1 rounded-md border cursor-pointer text-xs ' +
-                                    (checked
+                                    (unwanted
+                                      ? 'bg-red-950/50 border-red-600 text-red-200 font-bold'
+                                      : checked
                                       ? 'bg-amber-950/50 border-amber-500 text-amber-200 font-semibold'
                                       : 'bg-neutral-900 border-neutral-800 text-neutral-300')
                                   }
