@@ -405,19 +405,19 @@ export default function OperationsControl({
   const priorityBadge = (priority: ActionItem['priority']) => {
     if (priority === 'ALTA') return 'bg-red-950/90 text-red-300 border-red-600'
     if (priority === 'MEDIA') return 'bg-amber-950/90 text-amber-300 border-amber-600'
-    return 'bg-sky-950/80 text-sky-300 border-sky-700'
+    return 'bg-cyan-950/80 text-cyan-300 border-cyan-700'
   }
 
   const taskStatusBadge = (status: ActionItem['status']) => {
     if (status === 'COMPLETATO') return 'bg-emerald-950/80 text-emerald-300 border-emerald-600'
-    if (status === 'IN CORSO') return 'bg-sky-950/80 text-sky-300 border-sky-600'
+    if (status === 'IN CORSO') return 'bg-cyan-950/80 text-cyan-300 border-cyan-600'
     return 'bg-neutral-900 text-neutral-300 border-neutral-700'
   }
 
   const reimbursementBadge = (status: ExpenseLog['reimbursement_status']) => {
     if (status === 'DA RENDICONTARE') return 'bg-amber-950/90 text-amber-300 border-amber-600'
     if (status === 'RIMBORSATA') return 'bg-emerald-950/90 text-emerald-300 border-emerald-600'
-    return 'bg-sky-950/80 text-sky-300 border-sky-700'
+    return 'bg-cyan-950/80 text-cyan-300 border-cyan-700'
   }
 
   const isOverdue = (task: ActionItem) => {
@@ -430,19 +430,19 @@ export default function OperationsControl({
   return (
     <div
       className={
-        'bg-neutral-900 border border-neutral-800 border-t-2 border-t-sky-500 rounded-xl p-4 sm:p-6 shadow-xl ' +
+        'bg-cyan-950/20 border border-cyan-800/70 border-t-2 border-t-cyan-400 rounded-xl p-4 sm:p-6 shadow-xl ' +
         (isPanelOpen ? 'space-y-5' : '')
       }
     >
       <div
         className={
           'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ' +
-          (isPanelOpen ? 'border-b border-neutral-800 pb-4' : '')
+          (isPanelOpen ? 'border-b border-cyan-900/60 pb-4' : '')
         }
       >
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/40 text-xs font-bold uppercase">
+            <span className="px-2.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 text-xs font-bold uppercase">
               {isAdmin ? 'Control Room' : 'Direzione'}
             </span>
             <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
@@ -451,7 +451,7 @@ export default function OperationsControl({
                 : `Deleghe & Task Direzione (${activeTasksCount} attivi)`}
             </h2>
           </div>
-          <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+          <p className="text-xs sm:text-sm text-neutral-300 mt-1">
             {isAdmin
               ? 'Assegnazione incarichi direzionali, scadenze prioritarie e rendicontazione spese operative'
               : 'Assegnazione task e disposizioni dirette al team operativo con tracciamento stato'}
@@ -467,8 +467,8 @@ export default function OperationsControl({
                 className={
                   'min-h-[38px] px-3.5 py-2 rounded-lg text-xs sm:text-sm uppercase tracking-wider font-bold border transition ' +
                   (activeTab === 'tasks'
-                    ? 'bg-sky-400 text-neutral-950 border-sky-400'
-                    : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                    ? 'bg-cyan-400 text-neutral-950 border-cyan-400'
+                    : 'bg-neutral-950 text-neutral-300 border-cyan-900/60 hover:border-cyan-500/70')
                 }
               >
                 Deleghe &amp; Task ({activeTasksCount})
@@ -480,8 +480,8 @@ export default function OperationsControl({
                 className={
                   'min-h-[38px] px-3.5 py-2 rounded-lg text-xs sm:text-sm uppercase tracking-wider font-bold border transition ' +
                   (activeTab === 'expenses'
-                    ? 'bg-sky-400 text-neutral-950 border-sky-400'
-                    : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                    ? 'bg-cyan-400 text-neutral-950 border-cyan-400'
+                    : 'bg-neutral-950 text-neutral-300 border-cyan-900/60 hover:border-cyan-500/70')
                 }
               >
                 Nota Spese (&euro; {pendingExpensesTotal.toFixed(2)})
@@ -492,7 +492,7 @@ export default function OperationsControl({
           <button
             type="button"
             onClick={() => setIsPanelOpen(!isPanelOpen)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
+            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-cyan-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
           >
             {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
           </button>
@@ -516,7 +516,7 @@ export default function OperationsControl({
                     value={taskSearch}
                     onChange={(e) => setTaskSearch(e.target.value)}
                     placeholder="Cerca delega, incaricato, note..."
-                    className="bg-neutral-950 border border-neutral-700 rounded-lg px-3.5 py-2 text-base sm:text-sm text-white w-full sm:w-60 focus:outline-none focus:border-sky-400"
+                    className="bg-neutral-950 border border-cyan-900/60 rounded-lg px-3.5 py-2 text-base sm:text-sm text-white w-full sm:w-60 focus:outline-none focus:border-cyan-400"
                   />
 
                   {(['ATTIVI', 'DA FARE', 'IN CORSO', 'COMPLETATO', 'TUTTI'] as const).map(
@@ -528,8 +528,8 @@ export default function OperationsControl({
                         className={
                           'min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs uppercase border transition ' +
                           (taskStatusFilter === st
-                            ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
-                            : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                            ? 'bg-cyan-300 text-neutral-950 border-cyan-300 font-bold'
+                            : 'bg-neutral-950 text-neutral-300 border-cyan-900/60 hover:border-cyan-500/70')
                         }
                       >
                         {st}
@@ -548,7 +548,7 @@ export default function OperationsControl({
                       setShowTaskForm(true)
                     }
                   }}
-                  className="min-h-[40px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition self-start md:self-auto shrink-0"
+                  className="min-h-[40px] bg-cyan-400 hover:bg-cyan-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition self-start md:self-auto shrink-0"
                 >
                   {showTaskForm ? 'Chiudi Modulo' : '+ Nuova Delega / Task'}
                 </button>
@@ -558,10 +558,10 @@ export default function OperationsControl({
                 <form
                   ref={taskFormRef}
                   onSubmit={handleSaveTask}
-                  className="p-4 sm:p-5 bg-neutral-950 border border-sky-500/50 rounded-xl space-y-4 text-sm"
+                  className="p-4 sm:p-5 bg-neutral-950 border border-cyan-500/50 rounded-xl space-y-4 text-sm"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-sm uppercase tracking-wider text-sky-400 font-bold">
+                    <div className="text-sm uppercase tracking-wider text-cyan-300 font-bold">
                       {editingTaskId
                         ? 'Modifica Delega / Task Operativo'
                         : 'Nuova Delega / Disposizione Direzione'}
@@ -676,7 +676,7 @@ export default function OperationsControl({
                     <button
                       type="submit"
                       disabled={loading}
-                      className="min-h-[40px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
+                      className="min-h-[40px] bg-cyan-400 hover:bg-cyan-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
                     >
                       {loading
                         ? 'Salvataggio...'
@@ -697,7 +697,7 @@ export default function OperationsControl({
                         key={t.id}
                         className={
                           'bg-neutral-950 border rounded-xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 ' +
-                          (overdue ? 'border-red-700/80' : 'border-neutral-800')
+                          (overdue ? 'border-red-700/80' : 'border-cyan-900/50')
                         }
                       >
                         <div className="space-y-1.5">
@@ -739,7 +739,7 @@ export default function OperationsControl({
                           <div className="text-base sm:text-lg font-bold text-white">{t.title}</div>
 
                           {t.assigned_to && (
-                            <div className="text-xs sm:text-sm text-sky-300 font-medium">
+                            <div className="text-xs sm:text-sm text-cyan-300 font-medium">
                               Incaricato: {t.assigned_to}
                             </div>
                           )}
@@ -789,7 +789,7 @@ export default function OperationsControl({
                   })}
                 </div>
               ) : (
-                <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
+                <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-cyan-900/60 rounded-xl">
                   Nessuna delega o task presente per questo filtro.
                 </div>
               )}
@@ -810,8 +810,8 @@ export default function OperationsControl({
                       className={
                         'min-h-[36px] px-3 py-1.5 rounded-lg text-xs uppercase border transition ' +
                         (expenseFilter === st
-                          ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
-                          : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                          ? 'bg-cyan-300 text-neutral-950 border-cyan-300 font-bold'
+                          : 'bg-neutral-950 text-neutral-300 border-cyan-900/60 hover:border-cyan-500/70')
                       }
                     >
                       {st}
@@ -829,7 +829,7 @@ export default function OperationsControl({
                       setShowExpenseForm(true)
                     }
                   }}
-                  className="min-h-[40px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition"
+                  className="min-h-[40px] bg-cyan-400 hover:bg-cyan-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition"
                 >
                   {showExpenseForm ? 'Chiudi Modulo' : '+ Nuova Voce Spesa'}
                 </button>
@@ -839,10 +839,10 @@ export default function OperationsControl({
                 <form
                   ref={expenseFormRef}
                   onSubmit={handleSaveExpense}
-                  className="p-4 sm:p-5 bg-neutral-950 border border-sky-500/50 rounded-xl space-y-4 text-sm"
+                  className="p-4 sm:p-5 bg-neutral-950 border border-cyan-500/50 rounded-xl space-y-4 text-sm"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-sm uppercase tracking-wider text-sky-400 font-bold">
+                    <div className="text-sm uppercase tracking-wider text-cyan-300 font-bold">
                       {editingExpenseId
                         ? 'Modifica Voce Nota Spese'
                         : 'Registrazione Nuova Spesa Operativa'}
@@ -962,7 +962,7 @@ export default function OperationsControl({
                     <button
                       type="submit"
                       disabled={loading}
-                      className="min-h-[40px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
+                      className="min-h-[40px] bg-cyan-400 hover:bg-cyan-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
                     >
                       {loading
                         ? 'Salvataggio...'
@@ -979,7 +979,7 @@ export default function OperationsControl({
                   {filteredExpenses.map((exp) => (
                     <div
                       key={exp.id}
-                      className="bg-neutral-950 border border-neutral-800 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5"
+                      className="bg-neutral-950 border border-cyan-900/50 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5"
                     >
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -1051,7 +1051,7 @@ export default function OperationsControl({
                   ))}
                 </div>
               ) : (
-                <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
+                <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-cyan-900/60 rounded-xl">
                   Nessuna spesa registrata per questo filtro.
                 </div>
               )}
