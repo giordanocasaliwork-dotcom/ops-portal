@@ -1,4 +1,4 @@
-'use client'
+ 'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '../utils/supabase/client'
@@ -104,7 +104,6 @@ export default function SafetyCheckInTimer({
 
   const loadSessions = useCallback(async () => {
     try {
-      // Esegue anche il controllo watchdog lato DB per garantire tempestività
       await supabase.rpc('process_overdue_safety_checkins')
 
       const [sessionsRes, profileRes] = await Promise.all([
@@ -157,7 +156,6 @@ export default function SafetyCheckInTimer({
     }
   }, [loadSessions, supabase])
 
-  // Orologio ogni secondo per il countdown in tempo reale
   useEffect(() => {
     const tick = setInterval(() => {
       setNowMs(Date.now())
@@ -193,7 +191,6 @@ export default function SafetyCheckInTimer({
       const now = new Date()
       const deadline = new Date(now.getTime() + intervalMinutes * 60 * 1000)
 
-      // Chiude eventuali sessioni residue dello stesso operatore
       await supabase
         .from('safety_checkins')
         .update({
@@ -349,7 +346,6 @@ export default function SafetyCheckInTimer({
     }
   }
 
-  // Calcolo stato temporale della sessione attiva dell'utente
   const myTimerState = useMemo(() => {
     if (!mySession) return null
     const deadlineMs = new Date(mySession.next_deadline_at).getTime()
@@ -373,10 +369,10 @@ export default function SafetyCheckInTimer({
   return (
     <div
       className={
-        'bg-neutral-900 border rounded-xl p-4 sm:p-6 shadow-xl ' +
+        'border rounded-xl p-4 sm:p-6 shadow-xl ' +
         (overdueCount > 0
-          ? 'border-red-500 border-t-2 border-t-red-500'
-          : 'border-neutral-800 border-t-2 border-t-emerald-500') +
+          ? 'bg-red-950/35 border-red-500 border-t-2 border-t-red-500'
+          : 'bg-teal-950/25 border-teal-800/70 border-t-2 border-t-teal-400') +
         (isPanelOpen ? ' space-y-5' : '')
       }
     >
@@ -384,12 +380,12 @@ export default function SafetyCheckInTimer({
       <div
         className={
           'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ' +
-          (isPanelOpen ? 'border-b border-neutral-800 pb-4' : '')
+          (isPanelOpen ? 'border-b border-teal-900/60 pb-4' : '')
         }
       >
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-xs font-bold uppercase">
+            <span className="px-2.5 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-400/50 text-xs font-bold uppercase">
               Dead Man&apos;s Switch
             </span>
             <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
@@ -401,7 +397,7 @@ export default function SafetyCheckInTimer({
                   'px-2.5 py-0.5 rounded text-xs font-extrabold uppercase ' +
                   (overdueCount > 0
                     ? 'bg-red-600 text-white animate-pulse'
-                    : 'bg-emerald-950 text-emerald-300 border border-emerald-600')
+                    : 'bg-teal-950 text-teal-200 border border-teal-500/70')
                 }
               >
                 {overdueCount > 0
@@ -410,7 +406,7 @@ export default function SafetyCheckInTimer({
               </span>
             )}
           </div>
-          <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+          <p className="text-xs sm:text-sm text-neutral-300 mt-1">
             Verifica periodica uomo a terra per servizi notturni, statici o isolati con allerta automatica Telegram dopo 5 min di mancata risposta
           </p>
         </div>
@@ -418,7 +414,7 @@ export default function SafetyCheckInTimer({
         <button
           type="button"
           onClick={() => setIsPanelOpen((prev) => !prev)}
-          className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold self-start lg:self-auto"
+          className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-teal-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold self-start lg:self-auto"
         >
           {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
         </button>
@@ -433,7 +429,7 @@ export default function SafetyCheckInTimer({
           )}
 
           {feedback && (
-            <div className="p-3.5 bg-emerald-950/50 border border-emerald-800 text-emerald-200 text-sm rounded-lg flex items-center justify-between">
+            <div className="p-3.5 bg-teal-950/60 border border-teal-700 text-teal-200 text-sm rounded-lg flex items-center justify-between">
               <span>{feedback}</span>
               <button
                 type="button"
@@ -450,9 +446,6 @@ export default function SafetyCheckInTimer({
               Verifica timer di sicurezza attivi...
             </p>
           ) : mySession && myTimerState ? (
-            /* ============================================================ */
-            /* TIMER ATTIVO DELL'OPERATORE CONNESSO                         */
-            /* ============================================================ */
             <div
               className={
                 'rounded-xl p-4 sm:p-5 border-2 space-y-4 ' +
@@ -460,7 +453,7 @@ export default function SafetyCheckInTimer({
                   ? 'bg-red-950/70 border-red-500'
                   : myTimerState.isGracePeriod
                   ? 'bg-amber-950/50 border-amber-400'
-                  : 'bg-neutral-950 border-emerald-600/80')
+                  : 'bg-neutral-950/90 border-teal-500/80')
               }
             >
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -475,7 +468,7 @@ export default function SafetyCheckInTimer({
                         TEMPO SCADUTO — CONFERMA SUBITO!
                       </span>
                     ) : (
-                      <span className="px-2.5 py-0.5 rounded bg-emerald-500 text-neutral-950 text-xs font-extrabold uppercase">
+                      <span className="px-2.5 py-0.5 rounded bg-teal-400 text-neutral-950 text-xs font-extrabold uppercase">
                         Monitoraggio Attivo ({operatorLabel})
                       </span>
                     )}
@@ -511,8 +504,8 @@ export default function SafetyCheckInTimer({
                   </div>
                 </div>
 
-                {/* Conto alla rovescia gigante */}
-                <div className="bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-3 text-center shrink-0">
+                {/* Conto alla rovescia */}
+                <div className="bg-neutral-900 border border-teal-900/70 rounded-xl px-4 py-3 text-center shrink-0">
                   <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-bold">
                     {myTimerState.isOverdue
                       ? 'Stato Allerta'
@@ -527,7 +520,7 @@ export default function SafetyCheckInTimer({
                         ? 'text-red-400 animate-pulse'
                         : myTimerState.isGracePeriod
                         ? 'text-amber-400 animate-pulse'
-                        : 'text-emerald-400')
+                        : 'text-teal-300')
                     }
                   >
                     {myTimerState.isOverdue
@@ -548,8 +541,8 @@ export default function SafetyCheckInTimer({
                   className={
                     'flex-1 min-h-[48px] font-extrabold text-sm sm:text-base uppercase tracking-wider px-5 py-3 rounded-xl transition shadow-lg disabled:opacity-50 ' +
                     (myTimerState.isOverdue || myTimerState.isGracePeriod
-                      ? 'bg-emerald-400 hover:bg-emerald-300 text-neutral-950 animate-pulse'
-                      : 'bg-emerald-500 hover:bg-emerald-400 text-neutral-950')
+                      ? 'bg-teal-300 hover:bg-teal-200 text-neutral-950 animate-pulse'
+                      : 'bg-teal-400 hover:bg-teal-300 text-neutral-950')
                   }
                 >
                   {submitting
@@ -568,12 +561,9 @@ export default function SafetyCheckInTimer({
               </div>
             </div>
           ) : (
-            /* ============================================================ */
-            /* MODULO AVVIO NUOVO TIMER DI SICUREZZA                        */
-            /* ============================================================ */
             <form
               onSubmit={handleStartTimer}
-              className="p-4 sm:p-5 bg-neutral-950 border border-neutral-800 rounded-xl space-y-3.5 text-sm"
+              className="p-4 sm:p-5 bg-neutral-950/90 border border-teal-900/60 rounded-xl space-y-3.5 text-sm"
             >
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                 <div>
@@ -617,7 +607,7 @@ export default function SafetyCheckInTimer({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="min-h-[42px] bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-extrabold text-xs sm:text-sm uppercase tracking-wider px-5 py-2 rounded-lg transition disabled:opacity-50"
+                  className="min-h-[42px] bg-teal-400 hover:bg-teal-300 text-neutral-950 font-extrabold text-xs sm:text-sm uppercase tracking-wider px-5 py-2 rounded-lg transition disabled:opacity-50"
                 >
                   {submitting ? 'Attivazione GPS...' : 'Attiva Timer di Sicurezza'}
                 </button>
@@ -625,9 +615,6 @@ export default function SafetyCheckInTimer({
             </form>
           )}
 
-          {/* ============================================================== */}
-          {/* MONITORAGGIO ALTRI OPERATORI IN SERVIZIO                       */}
-          {/* ============================================================== */}
           {otherSessions.length > 0 && (
             <div className="space-y-2.5 pt-1">
               <div className="text-xs uppercase font-bold tracking-wider text-neutral-400">
@@ -648,7 +635,7 @@ export default function SafetyCheckInTimer({
                         'p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 ' +
                         (isOverdue
                           ? 'bg-red-950/40 border-red-500'
-                          : 'bg-neutral-950 border-neutral-800')
+                          : 'bg-neutral-950 border-teal-900/50')
                       }
                     >
                       <div className="space-y-1">
@@ -659,7 +646,7 @@ export default function SafetyCheckInTimer({
                               'font-mono text-xs font-extrabold px-2 py-0.5 rounded ' +
                               (isOverdue
                                 ? 'bg-red-600 text-white animate-pulse'
-                                : 'bg-neutral-900 text-emerald-400 border border-neutral-700')
+                                : 'bg-neutral-900 text-teal-300 border border-teal-800')
                             }
                           >
                             {isOverdue
