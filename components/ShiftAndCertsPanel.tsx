@@ -1,4 +1,4 @@
-'use client'
+ 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '../utils/supabase/client'
@@ -207,7 +207,6 @@ export default function ShiftAndCertsPanel({
     return () => clearTimeout(timer)
   }, [confirmDeleteId])
 
-  // Conteggi badge
   const pendingHandoversCount = useMemo(
     () => handovers.filter((h) => !h.is_acknowledged).length,
     [handovers]
@@ -491,7 +490,7 @@ export default function ShiftAndCertsPanel({
   return (
     <div
       className={
-        'bg-neutral-900 border border-neutral-800 border-t-2 border-t-amber-500 rounded-xl p-4 sm:p-6 shadow-xl ' +
+        'bg-orange-950/20 border border-orange-800/70 border-t-2 border-t-orange-400 rounded-xl p-4 sm:p-6 shadow-xl ' +
         (isPanelOpen ? 'space-y-5' : '')
       }
     >
@@ -499,19 +498,19 @@ export default function ShiftAndCertsPanel({
       <div
         className={
           'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ' +
-          (isPanelOpen ? 'border-b border-neutral-800 pb-4' : '')
+          (isPanelOpen ? 'border-b border-orange-900/60 pb-4' : '')
         }
       >
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 text-xs font-bold uppercase">
+            <span className="px-2.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-400/50 text-xs font-bold uppercase">
               Turni &amp; Personale
             </span>
             <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
               Registro Cambio Turno &amp; Scadenziario Operatori
             </h2>
           </div>
-          <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+          <p className="text-xs sm:text-sm text-neutral-300 mt-1">
             Passaggio consegne tra operatore smontante e montante e controllo scadenze porto d&apos;armi, BLSD e passaporti
           </p>
         </div>
@@ -525,8 +524,8 @@ export default function ShiftAndCertsPanel({
                 className={
                   'min-h-[38px] px-3.5 py-2 rounded-lg text-xs sm:text-sm uppercase tracking-wider font-bold border transition flex items-center gap-2 ' +
                   (activeTab === 'handovers'
-                    ? 'bg-amber-400 text-neutral-950 border-amber-400'
-                    : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                    ? 'bg-orange-400 text-neutral-950 border-orange-400'
+                    : 'bg-neutral-950 text-neutral-300 border-orange-900/60 hover:border-orange-500/70')
                 }
               >
                 <span>Cambio Turno ({handovers.length})</span>
@@ -543,8 +542,8 @@ export default function ShiftAndCertsPanel({
                 className={
                   'min-h-[38px] px-3.5 py-2 rounded-lg text-xs sm:text-sm uppercase tracking-wider font-bold border transition flex items-center gap-2 ' +
                   (activeTab === 'certifications'
-                    ? 'bg-amber-400 text-neutral-950 border-amber-400'
-                    : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                    ? 'bg-orange-400 text-neutral-950 border-orange-400'
+                    : 'bg-neutral-950 text-neutral-300 border-orange-900/60 hover:border-orange-500/70')
                 }
               >
                 <span>Scadenziario ({certifications.length})</span>
@@ -560,7 +559,7 @@ export default function ShiftAndCertsPanel({
           <button
             type="button"
             onClick={() => setIsPanelOpen((prev) => !prev)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
+            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-orange-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
           >
             {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
           </button>
@@ -595,7 +594,7 @@ export default function ShiftAndCertsPanel({
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="text-xs sm:text-sm text-neutral-300">
-                  Operatore attivo: <strong className="text-amber-300">{currentOperatorLabel}</strong>
+                  Operatore attivo: <strong className="text-orange-300">{currentOperatorLabel}</strong>
                 </div>
 
                 <button
@@ -614,7 +613,7 @@ export default function ShiftAndCertsPanel({
                       }, 50)
                     }
                   }}
-                  className="min-h-[40px] bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition"
+                  className="min-h-[40px] bg-orange-400 hover:bg-orange-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition"
                 >
                   {showHandoverForm ? 'Chiudi Modulo' : '+ Nuovo Passaggio Consegne'}
                 </button>
@@ -624,10 +623,10 @@ export default function ShiftAndCertsPanel({
                 <form
                   ref={handoverFormRef}
                   onSubmit={handleSaveHandover}
-                  className="p-4 sm:p-5 bg-neutral-950 border border-amber-500/50 rounded-xl space-y-4 text-sm"
+                  className="p-4 sm:p-5 bg-neutral-950 border border-orange-500/50 rounded-xl space-y-4 text-sm"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-sm uppercase tracking-wider text-amber-400 font-bold">
+                    <div className="text-sm uppercase tracking-wider text-orange-300 font-bold">
                       Verbale Rapido Cambio Turno
                     </div>
                     <button
@@ -701,7 +700,7 @@ export default function ShiftAndCertsPanel({
                     </div>
 
                     <div className="md:col-span-3">
-                      <label className="block text-xs uppercase text-amber-300 mb-1.5 font-semibold">
+                      <label className="block text-xs uppercase text-orange-300 mb-1.5 font-semibold">
                         2. Stato Mezzi, Livello Carburante &amp; Consegna Chiavi *
                       </label>
                       <textarea
@@ -753,7 +752,7 @@ export default function ShiftAndCertsPanel({
                     <button
                       type="submit"
                       disabled={saving}
-                      className="min-h-[40px] bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
+                      className="min-h-[40px] bg-orange-400 hover:bg-orange-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
                     >
                       {saving ? 'Registrazione...' : 'Registra Cambio Turno'}
                     </button>
@@ -766,7 +765,7 @@ export default function ShiftAndCertsPanel({
                   Caricamento registro cambio turno...
                 </p>
               ) : handovers.length === 0 ? (
-                <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
+                <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-orange-900/60 rounded-xl">
                   Nessun passaggio consegne registrato.
                 </div>
               ) : (
@@ -782,8 +781,8 @@ export default function ShiftAndCertsPanel({
                         className={
                           'rounded-xl p-4 sm:p-5 border space-y-3 text-sm ' +
                           (isPending
-                            ? 'bg-amber-950/20 border-amber-500 border-l-4 border-l-amber-400'
-                            : 'bg-neutral-950 border-neutral-800 border-l-4 border-l-emerald-500')
+                            ? 'bg-orange-950/30 border-orange-500 border-l-4 border-l-orange-400'
+                            : 'bg-neutral-950 border-orange-900/50 border-l-4 border-l-emerald-500')
                         }
                       >
                         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
@@ -800,7 +799,7 @@ export default function ShiftAndCertsPanel({
                               </span>
 
                               {isPending ? (
-                                <span className="px-2.5 py-0.5 rounded bg-amber-500 text-neutral-950 text-xs font-extrabold uppercase animate-pulse">
+                                <span className="px-2.5 py-0.5 rounded bg-orange-400 text-neutral-950 text-xs font-extrabold uppercase animate-pulse">
                                   In Attesa di Presa in Carico
                                 </span>
                               ) : (
@@ -812,7 +811,7 @@ export default function ShiftAndCertsPanel({
 
                             <div className="text-base font-bold text-white">
                               Smontante:{' '}
-                              <span className="text-amber-300">{h.outgoing_operator_name}</span>
+                              <span className="text-orange-300">{h.outgoing_operator_name}</span>
                               {h.incoming_operator_name && (
                                 <span className="text-neutral-300 font-normal">
                                   {' '}
@@ -879,7 +878,7 @@ export default function ShiftAndCertsPanel({
                           </div>
 
                           <div className="p-3 rounded-lg bg-neutral-900 border border-neutral-800">
-                            <span className="block text-[11px] uppercase font-bold text-amber-300 mb-1">
+                            <span className="block text-[11px] uppercase font-bold text-orange-300 mb-1">
                               2. Mezzi &amp; Chiavi
                             </span>
                             <div className="text-neutral-100 whitespace-pre-line">
@@ -925,7 +924,7 @@ export default function ShiftAndCertsPanel({
                     value={certSearch}
                     onChange={(e) => setCertSearch(e.target.value)}
                     placeholder="Cerca operatore, documento, numero..."
-                    className="bg-neutral-950 border border-neutral-700 rounded-lg px-3.5 py-2 text-base sm:text-sm text-white w-full sm:w-64 focus:outline-none focus:border-amber-400"
+                    className="bg-neutral-950 border border-orange-900/60 rounded-lg px-3.5 py-2 text-base sm:text-sm text-white w-full sm:w-64 focus:outline-none focus:border-orange-400"
                   />
 
                   {(
@@ -943,8 +942,8 @@ export default function ShiftAndCertsPanel({
                       className={
                         'min-h-[36px] px-3 py-1.5 rounded-lg text-xs uppercase border transition font-semibold ' +
                         (certStatusFilter === st.id
-                          ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
-                          : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                          ? 'bg-orange-300 text-neutral-950 border-orange-300 font-bold'
+                          : 'bg-neutral-950 text-neutral-300 border-orange-900/60 hover:border-orange-500/70')
                       }
                     >
                       {st.label}
@@ -969,7 +968,7 @@ export default function ShiftAndCertsPanel({
                       }, 50)
                     }
                   }}
-                  className="min-h-[40px] bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition self-start md:self-auto shrink-0"
+                  className="min-h-[40px] bg-orange-400 hover:bg-orange-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition self-start md:self-auto shrink-0"
                 >
                   {showCertForm ? 'Chiudi Modulo' : '+ Aggiungi Documento'}
                 </button>
@@ -979,10 +978,10 @@ export default function ShiftAndCertsPanel({
                 <form
                   ref={certFormRef}
                   onSubmit={handleSaveCert}
-                  className="p-4 sm:p-5 bg-neutral-950 border border-amber-500/50 rounded-xl space-y-4 text-sm"
+                  className="p-4 sm:p-5 bg-neutral-950 border border-orange-500/50 rounded-xl space-y-4 text-sm"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-sm uppercase tracking-wider text-amber-400 font-bold">
+                    <div className="text-sm uppercase tracking-wider text-orange-300 font-bold">
                       {editingCertId
                         ? 'Aggiorna / Rinnova Documento Operatore'
                         : 'Registra Nuovo Documento / Brevetto'}
@@ -1109,7 +1108,7 @@ export default function ShiftAndCertsPanel({
                     <button
                       type="submit"
                       disabled={saving}
-                      className="min-h-[40px] bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
+                      className="min-h-[40px] bg-orange-400 hover:bg-orange-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
                     >
                       {saving
                         ? 'Salvataggio...'
@@ -1126,7 +1125,7 @@ export default function ShiftAndCertsPanel({
                   Caricamento scadenziario personale...
                 </p>
               ) : filteredCertifications.length === 0 ? (
-                <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
+                <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-orange-900/60 rounded-xl">
                   Nessun documento o brevetto registrato per il filtro selezionato.
                 </div>
               ) : (
@@ -1147,12 +1146,12 @@ export default function ShiftAndCertsPanel({
                             ? 'bg-red-950/25 border-red-600/80'
                             : isExpiringSoon
                             ? 'bg-amber-950/20 border-amber-600/70'
-                            : 'bg-neutral-950 border-neutral-800')
+                            : 'bg-neutral-950 border-orange-900/50')
                         }
                       >
                         <div className="space-y-1.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-bold text-amber-300 text-xs uppercase">
+                            <span className="font-bold text-orange-300 text-xs uppercase">
                               {c.operator_name}
                             </span>
 
