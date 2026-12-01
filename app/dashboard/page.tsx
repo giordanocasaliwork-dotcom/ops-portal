@@ -1,4 +1,4 @@
-'use client'
+ 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -6,6 +6,7 @@ import { createClient } from '../../utils/supabase/client'
 import ProximityConflictBanner from '../../components/ProximityConflictBanner'
 import PrincipalMovementTracker from '../../components/PrincipalMovementTracker'
 import InternationalTravelBridge from '../../components/InternationalTravelBridge'
+import SafetyCheckInTimer from '../../components/SafetyCheckInTimer'
 import AdminWeatherHazardPanel from '../../components/AdminWeatherHazardPanel'
 import TrafficMonitor from '../../components/TrafficMonitor'
 import MissionBoard, { Mission } from '../../components/MissionBoard'
@@ -737,6 +738,16 @@ export default function DashboardPage() {
           <InternationalTravelBridge
             userEmail={user.email || ''}
             userRole={role}
+            onAuditUpdated={handleControlRoomSync}
+          />
+        )}
+
+        {/* 0C. CHECK-IN PERIODICO DI SICUREZZA (DEAD MAN'S SWITCH) */}
+        {!isExecutive && (
+          <SafetyCheckInTimer
+            isAdmin={isAdmin}
+            userEmail={user.email || ''}
+            userId={user.id}
             onAuditUpdated={handleControlRoomSync}
           />
         )}
