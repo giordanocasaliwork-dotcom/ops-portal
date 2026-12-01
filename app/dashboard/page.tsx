@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '../../utils/supabase/client'
+import ProximityConflictBanner from '../../components/ProximityConflictBanner'
 import PrincipalMovementTracker from '../../components/PrincipalMovementTracker'
 import AdminWeatherHazardPanel from '../../components/AdminWeatherHazardPanel'
 import TrafficMonitor from '../../components/TrafficMonitor'
@@ -415,6 +416,15 @@ export default function DashboardPage() {
               </button>
             </div>
           </div>
+        )}
+
+        {/* BANNER ALLERTA ANTI-INCROCIO WATCHLIST / R.S. (ADMIN & OPERATORI) */}
+        {!isExecutive && (
+          <ProximityConflictBanner
+            userEmail={user.email || ''}
+            userRole={role}
+            onAuditUpdated={handleControlRoomSync}
+          />
         )}
 
         {/* INTESTAZIONE PRINCIPALE & KPI */}
