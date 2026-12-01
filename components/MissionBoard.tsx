@@ -2848,7 +2848,7 @@ export default function MissionBoard({
             const normCat = normalizeVehicleCategory(v.category)
             return (
               <tr key={v.id}>
-                <td className="px-3.5 py-2.5 font-bold font-mono text-emerald-400">
+                <td className="px-3.5 py-2.5 font-bold font-mono text-blue-300">
                   {v.callsign}
                 </td>
                 <td className="px-3.5 py-2.5 text-white">{v.model}</td>
@@ -2882,18 +2882,23 @@ export default function MissionBoard({
   )
 
   return (
-    <div className="bg-neutral-900 border border-neutral-800 border-t-2 border-t-neutral-200 rounded-xl p-4 sm:p-6 shadow-xl">
+    <div className="bg-blue-950/20 border border-blue-800/70 border-t-2 border-t-blue-400 rounded-xl p-4 sm:p-6 shadow-xl">
       <div
         className={
           'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ' +
-          (isPanelOpen ? 'border-b border-neutral-800 pb-4' : '')
+          (isPanelOpen ? 'border-b border-blue-900/60 pb-4' : '')
         }
       >
         <div>
-          <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
-            Agenda Direzionale, Flotta &amp; Registro Missioni
-          </h2>
-          <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-400/50 text-xs font-bold uppercase">
+              Operazioni &amp; Flotta
+            </span>
+            <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
+              Agenda Direzionale, Flotta &amp; Registro Missioni
+            </h2>
+          </div>
+          <p className="text-xs sm:text-sm text-neutral-300 mt-1">
             Movimenti multimodali, analisi AI, Safe Havens, Débriefing post-missione e parco auto per categoria
           </p>
         </div>
@@ -2907,8 +2912,8 @@ export default function MissionBoard({
                 className={
                   'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase border transition font-semibold ' +
                   (onlyMine
-                    ? 'bg-emerald-950 text-emerald-300 border-emerald-600'
-                    : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                    ? 'bg-blue-950 text-blue-200 border-blue-400'
+                    : 'bg-neutral-950 text-neutral-300 border-blue-900/60 hover:border-blue-500/70')
                 }
               >
                 Le mie ({myMissionsCount})
@@ -2930,8 +2935,8 @@ export default function MissionBoard({
                   className={
                     'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase border transition flex items-center gap-1.5 ' +
                     (filter === tab.id
-                      ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
-                      : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                      ? 'bg-blue-300 text-neutral-950 border-blue-300 font-bold'
+                      : 'bg-neutral-950 text-neutral-300 border-blue-900/60 hover:border-blue-500/70')
                   }
                 >
                   <span>{tab.label}</span>
@@ -2952,7 +2957,7 @@ export default function MissionBoard({
                     setShowMorningBrief(false)
                   }
                 }}
-                className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition font-semibold"
+                className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-blue-200 border border-blue-800/70 text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition font-semibold"
               >
                 {showFleet ? 'Chiudi Flotta' : `Flotta (${vehicles.length})`}
               </button>
@@ -2985,7 +2990,7 @@ export default function MissionBoard({
                         setShowForm(true)
                       }
                     }}
-                    className="min-h-[38px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-1.5 rounded-lg transition"
+                    className="min-h-[38px] bg-blue-400 hover:bg-blue-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-1.5 rounded-lg transition"
                   >
                     {showForm ? 'Chiudi Modulo' : '+ Nuova Missione'}
                   </button>
@@ -2997,7 +3002,7 @@ export default function MissionBoard({
           <button
             type="button"
             onClick={() => setIsPanelOpen(!isPanelOpen)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
+            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-blue-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
           >
             {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
           </button>
@@ -3069,10 +3074,10 @@ export default function MissionBoard({
           )}
 
           {showFleet && (
-            <div className="mt-5 p-4 sm:p-5 bg-neutral-950 border border-neutral-800 rounded-xl space-y-4">
+            <div className="mt-5 p-4 sm:p-5 bg-neutral-950 border border-blue-900/60 rounded-xl space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-neutral-800 pb-3">
                 <div>
-                  <div className="text-sm uppercase tracking-wider text-emerald-400 font-bold">
+                  <div className="text-sm uppercase tracking-wider text-blue-300 font-bold">
                     Registro Flotta &amp; Assetti Mobili
                   </div>
                   <p className="text-xs text-neutral-400 mt-0.5">
@@ -3127,7 +3132,7 @@ export default function MissionBoard({
                   <button
                     type="submit"
                     disabled={loading}
-                    className="min-h-[42px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase rounded-lg px-4 py-2 transition"
+                    className="min-h-[42px] bg-blue-400 hover:bg-blue-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase rounded-lg px-4 py-2 transition"
                   >
                     + Aggiungi Mezzo
                   </button>
@@ -3157,7 +3162,7 @@ export default function MissionBoard({
                       className={
                         'min-h-[34px] px-3 py-1 rounded-lg text-xs uppercase border transition ' +
                         (fleetCategoryFilter === cat
-                          ? 'bg-emerald-400 text-neutral-950 border-emerald-400 font-bold'
+                          ? 'bg-blue-400 text-neutral-950 border-blue-400 font-bold'
                           : 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:border-neutral-600')
                       }
                     >
@@ -3172,7 +3177,7 @@ export default function MissionBoard({
                     value={fleetSearch}
                     onChange={(e) => setFleetSearch(e.target.value)}
                     placeholder="Cerca callsign, modello, targa..."
-                    className="bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-1.5 text-base sm:text-xs text-white w-full sm:w-52 focus:outline-none focus:border-emerald-400"
+                    className="bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-1.5 text-base sm:text-xs text-white w-full sm:w-52 focus:outline-none focus:border-blue-400"
                   />
                   <button
                     type="button"
@@ -3180,7 +3185,7 @@ export default function MissionBoard({
                     className={
                       'min-h-[34px] px-3 py-1 rounded-lg text-xs uppercase border transition font-semibold ' +
                       (groupFleetByCategory
-                        ? 'bg-sky-950/80 text-sky-300 border-sky-600'
+                        ? 'bg-blue-950/80 text-blue-300 border-blue-600'
                         : 'bg-neutral-900 text-neutral-300 border-neutral-800 hover:border-neutral-600')
                     }
                   >
@@ -3233,10 +3238,10 @@ export default function MissionBoard({
             <form
               ref={missionFormRef}
               onSubmit={handleSaveMission}
-              className="mt-5 p-4 sm:p-5 bg-neutral-950 border border-emerald-500/50 rounded-xl space-y-4 text-sm"
+              className="mt-5 p-4 sm:p-5 bg-neutral-950 border border-blue-500/50 rounded-xl space-y-4 text-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-sm uppercase tracking-wider text-emerald-400 font-bold">
+                <div className="text-sm uppercase tracking-wider text-blue-300 font-bold">
                   {editingMissionId
                     ? 'Modifica Ordine di Servizio / Trasferta Multimodale'
                     : 'Nuovo Ordine di Servizio / Trasferta Multimodale'}
@@ -3369,7 +3374,7 @@ export default function MissionBoard({
                           setPickupPoint(formatSiteDisplay(selected))
                         }
                       }}
-                      className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-emerald-300"
+                      className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-blue-300"
                     >
                       <option value="">-- Seleziona da Registro Sedi / Luoghi --</option>
                       {groupedSiteOptions.map((grp) => (
@@ -3407,7 +3412,7 @@ export default function MissionBoard({
                           setDropoffPoint(formatSiteDisplay(selected))
                         }
                       }}
-                      className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-emerald-300"
+                      className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-blue-300"
                     >
                       <option value="">-- Seleziona da Registro Sedi / Luoghi --</option>
                       {groupedSiteOptions.map((grp) => (
@@ -3435,7 +3440,7 @@ export default function MissionBoard({
               <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div>
-                    <div className="text-xs sm:text-sm uppercase font-bold text-sky-400">
+                    <div className="text-xs sm:text-sm uppercase font-bold text-blue-300">
                       Piano di Viaggio &amp; Tappe Multimodali (Auto, Treno, Volo, Scali)
                     </div>
                     <p className="text-xs sm:text-sm text-neutral-400">
@@ -3445,7 +3450,7 @@ export default function MissionBoard({
                   <button
                     type="button"
                     onClick={handleAddDraftLeg}
-                    className="min-h-[38px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs uppercase px-3.5 py-1.5 rounded-lg transition shrink-0"
+                    className="min-h-[38px] bg-blue-400 hover:bg-blue-300 text-neutral-950 font-bold text-xs uppercase px-3.5 py-1.5 rounded-lg transition shrink-0"
                   >
                     + Aggiungi Tappa / Mezzo
                   </button>
@@ -3459,7 +3464,7 @@ export default function MissionBoard({
                         className="bg-neutral-950 border border-neutral-800 rounded-lg p-3.5 space-y-3 text-sm"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold uppercase text-sky-400">
+                          <span className="text-xs font-bold uppercase text-blue-300">
                             Tappa #{idx + 1}
                           </span>
                           <button
@@ -3511,7 +3516,7 @@ export default function MissionBoard({
                                     )
                                   }
                                 }}
-                                className="w-full mb-1.5 bg-neutral-900 border border-neutral-700 rounded-lg p-1.5 text-base sm:text-xs text-emerald-300"
+                                className="w-full mb-1.5 bg-neutral-900 border border-neutral-700 rounded-lg p-1.5 text-base sm:text-xs text-blue-300"
                               >
                                 <option value="">-- Sede / Luogo rapido --</option>
                                 {groupedSiteOptions.map((grp) => (
@@ -3553,7 +3558,7 @@ export default function MissionBoard({
                                     )
                                   }
                                 }}
-                                className="w-full mb-1.5 bg-neutral-900 border border-neutral-700 rounded-lg p-1.5 text-base sm:text-xs text-emerald-300"
+                                className="w-full mb-1.5 bg-neutral-900 border border-neutral-700 rounded-lg p-1.5 text-base sm:text-xs text-blue-300"
                               >
                                 <option value="">-- Sede / Luogo rapido --</option>
                                 {groupedSiteOptions.map((grp) => (
@@ -3659,12 +3664,12 @@ export default function MissionBoard({
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                <label className="flex items-center gap-2.5 text-xs sm:text-sm text-sky-300 cursor-pointer select-none">
+                <label className="flex items-center gap-2.5 text-xs sm:text-sm text-blue-300 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={autoAiOnCreate}
                     onChange={(e) => setAutoAiOnCreate(e.target.checked)}
-                    className="accent-sky-400 w-4 h-4 shrink-0"
+                    className="accent-blue-400 w-4 h-4 shrink-0"
                   />
                   <span>
                     {editingMissionId
@@ -3684,7 +3689,7 @@ export default function MissionBoard({
                   <button
                     type="submit"
                     disabled={loading}
-                    className="min-h-[42px] bg-white hover:bg-neutral-200 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-5 py-2 rounded-lg transition disabled:opacity-50"
+                    className="min-h-[42px] bg-blue-400 hover:bg-blue-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-5 py-2 rounded-lg transition disabled:opacity-50"
                   >
                     {loading
                       ? 'Salvataggio...'
@@ -3739,8 +3744,8 @@ export default function MissionBoard({
                         : isClosed
                         ? 'border-neutral-800/80'
                         : isExecutor
-                        ? 'border-emerald-700/80'
-                        : 'border-neutral-800')
+                        ? 'border-blue-500/80'
+                        : 'border-blue-900/50')
                     }
                   >
                     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -3776,7 +3781,7 @@ export default function MissionBoard({
                             {risk ? `Rischio: ${risk.threat_level}` : 'Rischio: N/D'}
                           </span>
                           {missionLegs.length > 0 && (
-                            <span className="px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold bg-sky-950/70 text-sky-300 border-sky-700">
+                            <span className="px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold bg-blue-950/70 text-blue-300 border-blue-700">
                               {missionLegs.length} Tappe
                             </span>
                           )}
@@ -3800,7 +3805,7 @@ export default function MissionBoard({
                             className={
                               'px-2.5 py-0.5 rounded-md text-xs font-semibold ' +
                               (mission.assigned_operator_id
-                                ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/70'
+                                ? 'bg-blue-950/60 text-blue-300 border border-blue-800/70'
                                 : 'bg-neutral-900 text-neutral-400 border border-neutral-800')
                             }
                           >
@@ -3824,16 +3829,16 @@ export default function MissionBoard({
                             href={buildMapsSearchUrl(mission.pickup_point)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="underline decoration-neutral-600 hover:decoration-emerald-400 hover:text-emerald-300 transition"
+                            className="underline decoration-neutral-600 hover:decoration-blue-400 hover:text-blue-300 transition"
                           >
                             {mission.pickup_point}
                           </a>
-                          <span className="text-emerald-400 font-bold">&rarr;</span>
+                          <span className="text-blue-400 font-bold">&rarr;</span>
                           <a
                             href={buildMapsSearchUrl(mission.dropoff_point)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="underline decoration-neutral-600 hover:decoration-emerald-400 hover:text-emerald-300 transition"
+                            className="underline decoration-neutral-600 hover:decoration-blue-400 hover:text-blue-300 transition"
                           >
                             {mission.dropoff_point}
                           </a>
@@ -3841,7 +3846,7 @@ export default function MissionBoard({
                             href={buildMapsRouteUrl(mission.pickup_point, mission.dropoff_point)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-xs uppercase font-bold px-2.5 py-1 rounded-md bg-neutral-900 hover:bg-neutral-800 text-emerald-400 border border-emerald-800/70 transition"
+                            className="text-xs uppercase font-bold px-2.5 py-1 rounded-md bg-neutral-900 hover:bg-neutral-800 text-blue-300 border border-blue-800/70 transition"
                           >
                             Rotta Maps ↗
                           </a>
@@ -3849,7 +3854,7 @@ export default function MissionBoard({
 
                         {missionLegs.length > 0 && (
                           <div className="mt-2 bg-neutral-900 border border-neutral-800 rounded-lg p-3 space-y-1.5 text-xs sm:text-sm">
-                            <div className="text-xs uppercase font-bold text-sky-400">
+                            <div className="text-xs uppercase font-bold text-blue-300">
                               Dettaglio Tappe &amp; Mezzi:
                             </div>
                             {missionLegs.map((leg, idx) => (
@@ -3857,7 +3862,7 @@ export default function MissionBoard({
                                 key={idx}
                                 className="text-neutral-200 flex flex-wrap items-center gap-1.5"
                               >
-                                <span className="px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800 text-xs font-bold uppercase">
+                                <span className="px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800 text-xs font-bold uppercase">
                                   {leg.leg_number || idx + 1}. {leg.transport_mode}
                                 </span>
                                 {leg.carrier_code && (
@@ -3976,8 +3981,8 @@ export default function MissionBoard({
                           className={
                             'min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
                             (isRiskExpanded
-                              ? 'bg-emerald-400 text-neutral-950 border-emerald-400'
-                              : 'bg-neutral-900 hover:bg-neutral-800 text-emerald-300 border-emerald-700/80')
+                              ? 'bg-blue-400 text-neutral-950 border-blue-400'
+                              : 'bg-neutral-900 hover:bg-neutral-800 text-blue-300 border-blue-700/80')
                           }
                         >
                           {isAnalyzingThis
@@ -4240,7 +4245,7 @@ export default function MissionBoard({
                 )
               })
             ) : (
-              <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
+              <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-blue-900/60 rounded-xl">
                 {filter === 'registro'
                   ? 'Nessuna missione chiusa presente nel Registro.'
                   : 'Nessuna missione presente per il filtro selezionato.'}
