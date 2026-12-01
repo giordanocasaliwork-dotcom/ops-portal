@@ -451,8 +451,19 @@ export default function DashboardPage() {
                   : 'SOS EMERGENZA'}
               </button>
 
+              {!isExecutive && (
+                <button
+                  type="button"
+                  onClick={() => router.push('/countries')}
+                  className="min-h-[40px] bg-neutral-950 hover:bg-neutral-800 text-sky-300 border border-sky-700/80 text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition font-semibold"
+                >
+                  Schede Paesi
+                </button>
+              )}
+
               {isAdmin && (
                 <button
+                  type="button"
                   onClick={() => router.push('/team')}
                   className="min-h-[40px] bg-neutral-950 hover:bg-neutral-800 text-amber-300 border border-neutral-700 text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition font-semibold flex items-center gap-2"
                 >
@@ -464,7 +475,9 @@ export default function DashboardPage() {
                   )}
                 </button>
               )}
+
               <button
+                type="button"
                 onClick={handleSignOut}
                 className="min-h-[40px] bg-neutral-950 hover:bg-red-950/60 text-neutral-300 hover:text-red-300 border border-neutral-800 hover:border-red-800 text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition"
               >
