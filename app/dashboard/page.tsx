@@ -8,6 +8,7 @@ import PrincipalMovementTracker from '../../components/PrincipalMovementTracker'
 import AdminWeatherHazardPanel from '../../components/AdminWeatherHazardPanel'
 import TrafficMonitor from '../../components/TrafficMonitor'
 import MissionBoard, { Mission } from '../../components/MissionBoard'
+import AdvanceReconPanel from '../../components/AdvanceReconPanel'
 import ExecutiveAppointments, {
   ExecutiveAppointment,
 } from '../../components/ExecutiveAppointments'
@@ -756,6 +757,16 @@ export default function DashboardPage() {
         {!isExecutive && (
           <MissionBoard
             initialMissions={missions}
+            isAdmin={isAdmin}
+            userEmail={user.email || ''}
+            userId={user.id}
+            onAuditUpdated={handleControlRoomSync}
+          />
+        )}
+
+        {/* 3B. SCHEDE SOPRALLUOGO PREVENTIVO (ADVANCE RECON) */}
+        {!isExecutive && (
+          <AdvanceReconPanel
             isAdmin={isAdmin}
             userEmail={user.email || ''}
             userId={user.id}
