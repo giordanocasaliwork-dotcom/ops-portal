@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { createClient } from '../utils/supabase/client'
 
 interface BackupManagerProps {
+  isAdmin?: boolean
   userEmail: string
   onAuditUpdated?: () => void
 }
@@ -16,6 +17,11 @@ interface BackupDataset {
     missions: Record<string, unknown>[]
     mission_executive_briefs: Record<string, unknown>[]
     mission_risk_assessments: Record<string, unknown>[]
+    advance_recon_sheets: Record<string, unknown>[]
+    shift_handovers: Record<string, unknown>[]
+    operator_certifications: Record<string, unknown>[]
+    country_profiles: Record<string, unknown>[]
+    safety_checkins: Record<string, unknown>[]
     executive_contacts: Record<string, unknown>[]
     vip_preferences: Record<string, unknown>[]
     action_items: Record<string, unknown>[]
@@ -61,6 +67,11 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
       missionsRes,
       briefsRes,
       risksRes,
+      reconRes,
+      handoversRes,
+      certsRes,
+      countriesRes,
+      checkinsRes,
       contactsRes,
       prefsRes,
       actionsRes,
@@ -75,6 +86,11 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
       supabase.from('missions').select('*').order('start_time', { ascending: false }),
       supabase.from('mission_executive_briefs').select('*'),
       supabase.from('mission_risk_assessments').select('*'),
+      supabase.from('advance_recon_sheets').select('*').order('recon_date', { ascending: false }),
+      supabase.from('shift_handovers').select('*').order('shift_date', { ascending: false }),
+      supabase.from('operator_certifications').select('*').order('expiry_date', { ascending: true }),
+      supabase.from('country_profiles').select('*').order('country_name', { ascending: true }),
+      supabase.from('safety_checkins').select('*').order('created_at', { ascending: false }).limit(100),
       supabase.from('executive_contacts').select('*').order('full_name', { ascending: true }),
       supabase.from('vip_preferences').select('*').order('category', { ascending: true }),
       supabase.from('action_items').select('*').order('created_at', { ascending: false }),
@@ -94,6 +110,11 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
         missions: (missionsRes.data as Record<string, unknown>[]) || [],
         mission_executive_briefs: (briefsRes.data as Record<string, unknown>[]) || [],
         mission_risk_assessments: (risksRes.data as Record<string, unknown>[]) || [],
+        advance_recon_sheets: (reconRes.data as Record<string, unknown>[]) || [],
+        shift_handovers: (handoversRes.data as Record<string, unknown>[]) || [],
+        operator_certifications: (certsRes.data as Record<string, unknown>[]) || [],
+        country_profiles: (countriesRes.data as Record<string, unknown>[]) || [],
+        safety_checkins: (checkinsRes.data as Record<string, unknown>[]) || [],
         executive_contacts: (contactsRes.data as Record<string, unknown>[]) || [],
         vip_preferences: (prefsRes.data as Record<string, unknown>[]) || [],
         action_items: (actionsRes.data as Record<string, unknown>[]) || [],
@@ -197,7 +218,40 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
         { key: 'evacuation_route', label: 'Esfiltrazione' },
         { key: 'emergency_contacts', label: 'Contatti Emergenza' },
       ]),
-      buildHtmlSection('5. Gatekeeping & Rubrica Strategica VIP', t.executive_contacts, [
+      buildHtmlSection('5. Schede Sopralluogo Preventivo (Advance Recon)', t.advance_recon_sheets, [
+        { key: 'recon_date', label: 'Data Rilievo' },
+        { key: 'venue_name', label: 'Location' },
+        { key: 'venue_address', label: 'Indirizzo' },
+        { key: 'threat_rating', label: 'Rischio' },
+        { key: 'dropoff_pickup_point', label: 'Drop-Off / Pick-Up' },
+        { key: 'exfiltration_route', label: 'Via Esfiltrazione' },
+        { key: 'holding_room', label: 'Holding Room' },
+        { key: 'local_security_contact', label: 'Referente Locale' },
+      ]),
+      buildHtmlSection('6. Registro Cambio Turno (Passaggio Consegne)', t.shift_handovers, [
+        { key: 'shift_date', label: 'Data Turno' },
+        { key: 'outgoing_operator_name', label: 'Smontante' },
+        { key: 'incoming_operator_name', label: 'Montante' },
+        { key: 'rs_current_status', label: 'Stato R.S.' },
+        { key: 'vehicle_and_keys_status', label: 'Mezzi e Chiavi' },
+        { key: 'equipment_comms_status', label: 'Radio e Dotazioni' },
+        { key: 'is_acknowledged', label: 'Preso in Carico' },
+      ]),
+      buildHtmlSection('7. Scadenziario Documenti & Brevetti Operatori', t.operator_certifications, [
+        { key: 'operator_name', label: 'Operatore' },
+        { key: 'doc_label', label: 'Documento / Brevetto' },
+        { key: 'doc_number', label: 'Numero' },
+        { key: 'expiry_date', label: 'Scadenza' },
+        { key: 'notes', label: 'Note' },
+      ]),
+      buildHtmlSection('8. Schede Paesi & Intelligence Estera', t.country_profiles, [
+        { key: 'country_name', label: 'Paese' },
+        { key: 'threat_level', label: 'Rischio' },
+        { key: 'self_defense_weapons_law', label: 'Difesa / Armi / Dogana' },
+        { key: 'emergency_medical_diplomatic', label: 'Emergenze / Ambasciata' },
+        { key: 'borders_mobility_law', label: 'Frontiere e Viabilita' },
+      ]),
+      buildHtmlSection('9. Gatekeeping & Rubrica Strategica VIP', t.executive_contacts, [
         { key: 'full_name', label: 'Nominativo' },
         { key: 'organization', label: 'Societa / Ente' },
         { key: 'role_title', label: 'Ruolo' },
@@ -208,12 +262,12 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
         { key: 'email', label: 'Email' },
         { key: 'relationship_notes', label: 'Note Relazionali' },
       ]),
-      buildHtmlSection('6. Profilo & Preferenze Direzione', t.vip_preferences, [
+      buildHtmlSection('10. Profilo & Preferenze Direzione', t.vip_preferences, [
         { key: 'category', label: 'Area' },
         { key: 'title', label: 'Voce' },
         { key: 'details', label: 'Dettagli Standard' },
       ]),
-      buildHtmlSection('7. Action Tracker & Deleghe', t.action_items, [
+      buildHtmlSection('11. Action Tracker & Deleghe', t.action_items, [
         { key: 'priority', label: 'Priorita' },
         { key: 'status', label: 'Stato' },
         { key: 'title', label: 'Incarico' },
@@ -221,14 +275,14 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
         { key: 'due_date', label: 'Scadenza' },
         { key: 'notes', label: 'Note' },
       ]),
-      buildHtmlSection('8. Fornitori Fidati', t.vendors, [
+      buildHtmlSection('12. Fornitori Fidati', t.vendors, [
         { key: 'name', label: 'Fornitore' },
         { key: 'category', label: 'Categoria' },
         { key: 'city_area', label: 'Area' },
         { key: 'contact_info', label: 'Contatto H24' },
         { key: 'reliability_notes', label: 'Note Affidabilita' },
       ]),
-      buildHtmlSection('9. Registro Spese Rapide', t.expense_logs, [
+      buildHtmlSection('13. Registro Spese Rapide', t.expense_logs, [
         { key: 'expense_date', label: 'Data' },
         { key: 'category', label: 'Categoria' },
         { key: 'description', label: 'Descrizione' },
@@ -236,27 +290,27 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
         { key: 'mission_ref', label: 'Riferimento' },
         { key: 'reimbursement_status', label: 'Stato Rimborso' },
       ]),
-      buildHtmlSection('10. Flotta & Assetti Mobili', t.vehicles, [
+      buildHtmlSection('14. Flotta & Assetti Mobili', t.vehicles, [
         { key: 'callsign', label: 'Callsign' },
         { key: 'model', label: 'Modello' },
         { key: 'plate', label: 'Targa' },
         { key: 'category', label: 'Categoria' },
         { key: 'status', label: 'Stato' },
       ]),
-      buildHtmlSection('11. Archivio SOP & Checklist', t.sop_checklists, [
+      buildHtmlSection('15. Archivio SOP & Checklist', t.sop_checklists, [
         { key: 'category', label: 'Categoria' },
         { key: 'title', label: 'Procedura' },
         { key: 'items', label: 'Passaggi (JSON)' },
         { key: 'notes', label: 'Note' },
       ]),
-      buildHtmlSection('12. Personale & Clearance Team', t.profiles, [
+      buildHtmlSection('16. Personale & Clearance Team', t.profiles, [
         { key: 'callsign', label: 'Callsign' },
         { key: 'full_name', label: 'Nominativo' },
         { key: 'email', label: 'Email' },
         { key: 'role', label: 'Ruolo' },
         { key: 'is_active', label: 'Attivo' },
       ]),
-      buildHtmlSection('13. Audit Log (Ultimi 200 Eventi)', t.audit_logs, [
+      buildHtmlSection('17. Audit Log (Ultimi 200 Eventi)', t.audit_logs, [
         { key: 'created_at', label: 'Data / Ora' },
         { key: 'user_email', label: 'Utente' },
         { key: 'action', label: 'Azione' },
@@ -272,11 +326,11 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f4f5; color: #18181b; margin: 0; padding: 28px; font-size: 13px; }
     .container { max-width: 1200px; margin: 0 auto; background: #ffffff; border: 1px solid #d4d4d8; border-radius: 8px; padding: 28px; }
-    header { border-bottom: 2px solid #18181b; padding-bottom: 14px; margin-bottom: 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
-    h1 { margin: 0; font-size: 20px; text-transform: uppercase; letter-spacing: 1px; }
+    header { border-bottom: 2px solid #991b1b; padding-bottom: 14px; margin-bottom: 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+    h1 { margin: 0; font-size: 20px; text-transform: uppercase; letter-spacing: 1px; color: #7f1d1d; }
     .meta { font-size: 12px; color: #52525b; }
     section { margin-bottom: 28px; }
-    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px; color: #065f46; border-bottom: 1px solid #e4e4e7; padding-bottom: 6px; margin-bottom: 10px; }
+    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px; color: #991b1b; border-bottom: 1px solid #e4e4e7; padding-bottom: 6px; margin-bottom: 10px; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { border: 1px solid #e4e4e7; padding: 7px 9px; text-align: left; vertical-align: top; }
@@ -348,18 +402,18 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
   }
 
   return (
-    <div className="bg-neutral-900 border border-neutral-800 border-t-2 border-t-red-500 rounded-xl p-4 sm:p-6 shadow-xl space-y-4">
+    <div className="bg-red-950/25 border border-red-800/70 border-t-2 border-t-red-500 rounded-xl p-4 sm:p-6 shadow-xl space-y-4">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded bg-red-500/15 text-red-300 border border-red-500/40 text-xs font-bold uppercase">
+            <span className="px-2.5 py-0.5 rounded bg-red-500/20 text-red-200 border border-red-500/50 text-xs font-bold uppercase">
               Cold Storage • Solo Admin
             </span>
             <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
               Backup Completo &amp; Esportazione Dati su USB
             </h2>
           </div>
-          <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+          <p className="text-xs sm:text-sm text-neutral-300 mt-1">
             Scarica l&apos;intero archivio operativo in formato HTML consultabile offline da chiavetta USB oppure in JSON grezzo
           </p>
         </div>
@@ -369,7 +423,7 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
             type="button"
             disabled={exportingFormat !== null}
             onClick={() => handleExport('HTML')}
-            className="min-h-[42px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition disabled:opacity-50"
+            className="min-h-[42px] bg-red-950/90 hover:bg-red-900 text-red-200 border border-red-700 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition shadow-md disabled:opacity-50"
           >
             {exportingFormat === 'HTML'
               ? 'Generazione Archivio...'
@@ -380,7 +434,7 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
             type="button"
             disabled={exportingFormat !== null}
             onClick={() => handleExport('JSON')}
-            className="min-h-[42px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 font-semibold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition disabled:opacity-50"
+            className="min-h-[42px] bg-neutral-950 hover:bg-neutral-900 text-red-200/90 border border-red-900/70 font-semibold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition disabled:opacity-50"
           >
             {exportingFormat === 'JSON'
               ? 'Esportazione JSON...'
@@ -390,7 +444,7 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
       </div>
 
       {error && (
-        <div className="p-3.5 bg-red-950/50 border border-red-800 text-red-200 text-sm rounded-xl">
+        <div className="p-3.5 bg-red-950/60 border border-red-700 text-red-200 text-sm rounded-xl">
           {error}
         </div>
       )}
