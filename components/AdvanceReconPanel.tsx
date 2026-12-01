@@ -1,4 +1,4 @@
-'use client'
+ 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '../utils/supabase/client'
@@ -501,13 +501,13 @@ export default function AdvanceReconPanel({
   const signalBadge = (sig: CommsSignalStatus) => {
     if (sig.includes('SCARSA')) return 'bg-red-950/80 text-red-300 border-red-700'
     if (sig === 'DISCRETA') return 'bg-amber-950/70 text-amber-300 border-amber-700'
-    return 'bg-sky-950/80 text-sky-300 border-sky-700'
+    return 'bg-violet-950/80 text-violet-300 border-violet-700'
   }
 
   return (
     <div
       className={
-        'bg-neutral-900 border border-neutral-800 border-t-2 border-t-sky-500 rounded-xl p-4 sm:p-6 shadow-xl ' +
+        'bg-violet-950/20 border border-violet-800/70 border-t-2 border-t-violet-400 rounded-xl p-4 sm:p-6 shadow-xl ' +
         (isPanelOpen ? 'space-y-5' : '')
       }
     >
@@ -515,12 +515,12 @@ export default function AdvanceReconPanel({
       <div
         className={
           'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ' +
-          (isPanelOpen ? 'border-b border-neutral-800 pb-4' : '')
+          (isPanelOpen ? 'border-b border-violet-900/60 pb-4' : '')
         }
       >
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/40 text-xs font-bold uppercase">
+            <span className="px-2.5 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-400/50 text-xs font-bold uppercase">
               Avanscoperta &amp; Varchi
             </span>
             <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
@@ -545,7 +545,7 @@ export default function AdvanceReconPanel({
                   setShowForm(true)
                 }
               }}
-              className="min-h-[38px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-1.5 rounded-lg transition"
+              className="min-h-[38px] bg-violet-400 hover:bg-violet-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-1.5 rounded-lg transition"
             >
               {showForm ? 'Chiudi Modulo' : '+ Nuovo Sopralluogo'}
             </button>
@@ -554,7 +554,7 @@ export default function AdvanceReconPanel({
           <button
             type="button"
             onClick={() => setIsPanelOpen((prev) => !prev)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
+            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-violet-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
           >
             {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
           </button>
@@ -587,10 +587,10 @@ export default function AdvanceReconPanel({
             <form
               ref={formRef}
               onSubmit={handleSaveSheet}
-              className="p-4 sm:p-5 bg-neutral-950 border border-sky-500/50 rounded-xl space-y-4 text-sm"
+              className="p-4 sm:p-5 bg-neutral-950 border border-violet-500/50 rounded-xl space-y-4 text-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-sm uppercase tracking-wider text-sky-400 font-bold">
+                <div className="text-sm uppercase tracking-wider text-violet-300 font-bold">
                   {editingId
                     ? 'Modifica Scheda Sopralluogo Preventivo'
                     : 'Compilazione Nuova Scheda Sopralluogo Preventivo'}
@@ -620,7 +620,7 @@ export default function AdvanceReconPanel({
                         setVenueAddress(found.address)
                       }
                     }}
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-sky-300"
+                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-violet-300"
                   >
                     <option value="">-- Luogo esterno / Nuovo target --</option>
                     {sites.map((s) => (
@@ -772,10 +772,10 @@ export default function AdvanceReconPanel({
                 {/* Caricamento Foto Varchi / Planimetrie da Smartphone */}
                 <div className="md:col-span-3 p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-xs uppercase font-bold text-sky-300">
+                    <label className="text-xs uppercase font-bold text-violet-300">
                       6. Foto Varchi, Ingressi Carrai o Planimetrie (Fotocamera / Galleria)
                     </label>
-                    <label className="min-h-[36px] inline-flex items-center px-3.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/50 text-xs font-bold uppercase cursor-pointer transition">
+                    <label className="min-h-[36px] inline-flex items-center px-3.5 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 border border-violet-500/50 text-xs font-bold uppercase cursor-pointer transition">
                       {uploadingPhotos ? 'Caricamento foto...' : '+ Scatta / Allega Foto'}
                       <input
                         type="file"
@@ -829,7 +829,7 @@ export default function AdvanceReconPanel({
                 <button
                   type="submit"
                   disabled={saving || uploadingPhotos}
-                  className="min-h-[40px] bg-sky-400 hover:bg-sky-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
+                  className="min-h-[40px] bg-violet-400 hover:bg-violet-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
                 >
                   {saving
                     ? 'Salvataggio...'
@@ -848,7 +848,7 @@ export default function AdvanceReconPanel({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cerca luogo, indirizzo, referente o note..."
-              className="bg-neutral-950 border border-neutral-700 rounded-lg px-3.5 py-2 text-base sm:text-sm text-white w-full sm:w-72 focus:outline-none focus:border-sky-400"
+              className="bg-neutral-950 border border-violet-900/60 rounded-lg px-3.5 py-2 text-base sm:text-sm text-white w-full sm:w-72 focus:outline-none focus:border-violet-400"
             />
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -860,8 +860,8 @@ export default function AdvanceReconPanel({
                   className={
                     'min-h-[34px] px-3 py-1 rounded-lg text-xs uppercase border transition ' +
                     (ratingFilter === r
-                      ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
-                      : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                      ? 'bg-violet-300 text-neutral-950 border-violet-300 font-bold'
+                      : 'bg-neutral-950 text-neutral-300 border-violet-900/60 hover:border-violet-500/70')
                   }
                 >
                   {r === 'TUTTI' ? `Tutti (${sheets.length})` : `Rischio ${r}`}
@@ -876,7 +876,7 @@ export default function AdvanceReconPanel({
               Caricamento schede sopralluogo...
             </p>
           ) : filteredSheets.length === 0 ? (
-            <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
+            <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-violet-900/60 rounded-xl">
               Nessuna scheda sopralluogo presente per il filtro selezionato.
             </div>
           ) : (
@@ -888,7 +888,7 @@ export default function AdvanceReconPanel({
                 return (
                   <div
                     key={s.id}
-                    className="bg-neutral-950 border border-neutral-800 border-l-4 border-l-sky-500 rounded-xl p-4 sm:p-5 space-y-3.5 text-sm"
+                    className="bg-neutral-950 border border-violet-900/50 border-l-4 border-l-violet-400 rounded-xl p-4 sm:p-5 space-y-3.5 text-sm"
                   >
                     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
                       <div className="space-y-1.5">
@@ -909,7 +909,7 @@ export default function AdvanceReconPanel({
                           </span>
                           {s.photo_urls.length > 0 && (
                             <span className="px-2.5 py-0.5 rounded-md bg-neutral-900 border border-neutral-700 text-xs text-amber-300 font-semibold">
-                              {s.photo_urls.length} {s.photo_urls.length === 1 ? 'Foto' : 'Foto'}
+                              {s.photo_urls.length} Foto
                             </span>
                           )}
                           <span className="text-xs font-mono text-neutral-400">
@@ -946,8 +946,8 @@ export default function AdvanceReconPanel({
                           className={
                             'min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
                             (isExpanded
-                              ? 'bg-sky-400 text-neutral-950 border-sky-400'
-                              : 'bg-neutral-900 hover:bg-neutral-800 text-sky-300 border-sky-700/80')
+                              ? 'bg-violet-400 text-neutral-950 border-violet-400'
+                              : 'bg-neutral-900 hover:bg-neutral-800 text-violet-300 border-violet-700/80')
                           }
                         >
                           {isExpanded ? 'Chiudi Scheda' : 'Apri Scheda'}
@@ -1026,7 +1026,7 @@ export default function AdvanceReconPanel({
                           </div>
 
                           <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-3.5">
-                            <div className="text-xs uppercase font-bold text-sky-300 mb-1">
+                            <div className="text-xs uppercase font-bold text-violet-300 mb-1">
                               4. Referente Sicurezza / Portineria Locale
                             </div>
                             <div className="text-neutral-100">
@@ -1058,7 +1058,7 @@ export default function AdvanceReconPanel({
                                   href={url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="block rounded-lg overflow-hidden border border-neutral-700 hover:border-sky-400 transition"
+                                  className="block rounded-lg overflow-hidden border border-neutral-700 hover:border-violet-400 transition"
                                 >
                                   <img
                                     src={url}
