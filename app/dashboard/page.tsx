@@ -1,10 +1,11 @@
- 'use client'
+'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '../../utils/supabase/client'
 import ProximityConflictBanner from '../../components/ProximityConflictBanner'
 import PrincipalMovementTracker from '../../components/PrincipalMovementTracker'
+import InternationalTravelBridge from '../../components/InternationalTravelBridge'
 import AdminWeatherHazardPanel from '../../components/AdminWeatherHazardPanel'
 import TrafficMonitor from '../../components/TrafficMonitor'
 import MissionBoard, { Mission } from '../../components/MissionBoard'
@@ -730,6 +731,15 @@ export default function DashboardPage() {
 
         {/* 0. LOCALIZZAZIONE & MOVIMENTI R.S. (SOLO ADMIN & OPERATORI) */}
         {!isExecutive && <PrincipalMovementTracker userRole={role} />}
+
+        {/* 0B. COLLEGAMENTO AUTOMATICO TRASFERTE ESTERE <-> SCHEDE PAESI */}
+        {!isExecutive && (
+          <InternationalTravelBridge
+            userEmail={user.email || ''}
+            userRole={role}
+            onAuditUpdated={handleControlRoomSync}
+          />
+        )}
 
         {/* 1. AGENDA APPUNTAMENTI & MEETING */}
         {canAccessExecutivePanels && (
