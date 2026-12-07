@@ -37,7 +37,6 @@ export default function DashboardPage() {
   const [showTodayFocus, setShowTodayFocus] = useState(false)
   const [todayEventsCount, setTodayEventsCount] = useState<number>(0)
   const [urgentTasksCount, setUrgentTasksCount] = useState<number>(0)
-  const [pendingExpensesSum, setPendingExpensesSum] = useState<number>(0)
   const [pendingUsersCount, setPendingUsersCount] = useState<number>(0)
 
   const [globalSosConfirm, setGlobalSosConfirm] = useState(false)
@@ -74,13 +73,12 @@ export default function DashboardPage() {
         (m) => new Date(m.start_time).toDateString() === todayKey && m.status !== 'chiusa'
       )
 
-      const [apptsRes, tasksRes, expRes, inactiveRes] = await Promise.all([
+      const [apptsRes, tasksRes, inactiveRes] = await Promise.all([
         supabase
           .from('executive_appointments')
           .select('*')
           .order('start_time', { ascending: true }),
         supabase.from('action_items').select('priority, status, due_date'),
-        supabase.from('expense_logs').select('amount, reimbursement_status'),
         supabase.from('profiles').select('id').eq('is_active', false),
       ])
 
@@ -98,11 +96,6 @@ export default function DashboardPage() {
         return false
       }).length
       setUrgentTasksCount(urgentCount)
-
-      const pendingSum = (expRes.data || [])
-        .filter((e: any) => e.reimbursement_status === 'DA RENDICONTARE')
-        .reduce((acc: number, e: any) => acc + Number(e.amount || 0), 0)
-      setPendingExpensesSum(pendingSum)
 
       setPendingUsersCount((inactiveRes.data || []).length)
     },
@@ -543,17 +536,9 @@ export default function DashboardPage() {
           <div
             className={
               'grid grid-cols-1 gap-3 sm:gap-4 pt-4 ' +
-              (isExecutive ? 'sm:grid-cols-2' : 'sm:grid-cols-3')
+              (isExecutive ? 'sm:grid-cols-1' : 'sm:grid-cols-2')
             }
           >
-            <div className="bg-neutral-950 p-3.5 rounded-lg border border-neutral-800">
-              <span className="text-neutral-400 text-xs uppercase tracking-wider block mb-1">
-                Account Connesso
-              </span>
-              <span className="text-neutral-100 text-sm sm:text-base font-semibold break-all">
-                {user.email}
-              </span>
-            </div>
             <div className="bg-neutral-950 p-3.5 rounded-lg border border-neutral-800">
               <span className="text-neutral-400 text-xs uppercase tracking-wider block mb-1">
                 Livello Accesso
@@ -574,7 +559,7 @@ export default function DashboardPage() {
           </div>
 
           {isAdmin && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-3 sm:pt-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-3 sm:pt-4">
               <button
                 type="button"
                 onClick={() => setShowTodayFocus(!showTodayFocus)}
@@ -610,15 +595,6 @@ export default function DashboardPage() {
                 >
                   {urgentTasksCount}{' '}
                   {urgentTasksCount === 1 ? 'task urgente' : 'task urgenti'}
-                </span>
-              </div>
-
-              <div className="bg-neutral-950 p-3.5 rounded-lg border border-neutral-800">
-                <span className="text-neutral-400 text-xs uppercase tracking-wider block mb-1">
-                  Nota Spese da Rendicontare
-                </span>
-                <span className="text-neutral-100 font-bold text-base sm:text-lg font-mono">
-                  &euro; {pendingExpensesSum.toFixed(2)}
                 </span>
               </div>
             </div>
