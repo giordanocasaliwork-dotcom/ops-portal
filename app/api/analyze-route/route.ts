@@ -1,9 +1,11 @@
-import { NextResponse } from 'next/server'
+ import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
 interface AnalyzeRouteBody {
   mission_id: string
   client_vip: string
+  client_sector?: string
+  trusted_medical_facilities?: string | null
   pickup_point: string
   dropoff_point: string
   start_time: string
@@ -78,22 +80,51 @@ export async function POST(request: Request) {
       ? new Date(body.end_time).toLocaleString('it-IT', { timeZone: 'Europe/Rome' })
       : 'Non specificato'
 
+    const sectorCode = (body.client_sector || 'CORPORATE').toUpperCase()
+    const isHealthcareSector =
+      sectorCode.includes('SANIT') || sectorCode.includes('OSPEDAL') || sectorCode.includes('MEDIC')
+
+    const sectorLabel = isHealthcareSector
+      ? 'Imprenditore / Top Management Settore Ospedaliero e Sanitario'
+      : body.client_sector || 'Corporate / Executive'
+
+    const trustedMed = (body.trusted_medical_facilities || '').trim()
+
+    const sectorOperationalGuidance = isHealthcareSector
+      ? `
+DIRETTIVE TATTICHE SPECIFICHE SETTORE OSPEDALIERO/SANITARIO:
+- Verifica tramite ricerca web eventuali scioperi del personale sanitario, assemblee sindacali, sit-in o proteste di comitati presso poli ospedalieri, cliniche o sedi direzionali nell'area di partenza, transito e destinazione.
+- Nei punti di partenza/arrivo presso strutture sanitarie, distingui gli accessi principali affollati dai varchi riservati/direzionali, valutando eventuali ZTL ospedaliere e interferenze con corsie preferenziali ambulanze.
+- Gestione medica (OPSEC): ${
+          trustedMed
+            ? `Dai PRIORITA ASSOLUTA alle seguenti strutture sanitarie fiduciarie del soggetto inserendole per prime nell'elenco medical_facilities: [${trustedMed}], poi integra con DEA pubblici di I/II livello lungo l'itinerario.`
+            : 'In caso di emergenza sanitaria privilegia strutture private accreditate o policlinici con reparti ad alta riservatezza oltre ai DEA di I/II livello.'
+        }`
+      : trustedMed
+        ? `
+DIRETTIVE STRUTTURE MEDICHE FIDUCIARIE:
+- Inserisci per prime in medical_facilities le seguenti strutture fiduciarie indicate: [${trustedMed}], seguite dai DEA pubblici di I/II livello lungo la tratta.`
+        : ''
+
     const prompt = `Sei un analista senior di Travel Risk Management, Executive Protection e Sicurezza Operativa.
 Esegui una valutazione tattica in tempo reale (verificando tramite ricerca web eventuali allerte meteo, traffico straordinario, cantieri critici, incidenti, scioperi o criticita di ordine pubblico odierne) per la seguente movimentazione:
 
 - Soggetto / Missione: ${body.client_vip}
+- Profilo / Settore Operativo: ${sectorLabel}
 - Punto di Partenza (Pick-up): ${body.pickup_point}
 - Punto di Arrivo (Drop-off): ${body.dropoff_point}
 - Finestra Oraria: ${startFormatted} -> ${endFormatted}
 - Assetto / Mezzo: ${body.assigned_vehicle || 'Non specificato'}
+- Strutture Sanitarie Fiduciarie: ${trustedMed || 'Nessuna specificata'}
 - Note Operative: ${body.notes || 'Nessuna'}
+${sectorOperationalGuidance}
 
-Restituisci EXCLUSIVAMENTE un oggetto JSON valido (nessun testo prima o dopo, nessun blocco markdown) con questa esatta struttura:
+Restituisci ESCLUSIVAMENTE un oggetto JSON valido (nessun testo prima o dopo, nessun blocco markdown) con questa esatta struttura:
 {
   "threat_level": "LOW" | "MODERATE" | "HIGH" | "CRITICAL",
-  "choke_points": "Testo strutturato in 3 sotto-blocchi chiari:\n1) SITUAZIONE PARTENZA (${body.pickup_point}): analisi viabilita, ZTL, accessi e criticita attuali.\n2) CHOKE POINTS ITINERARIO PRINCIPALE (PERCORSO A): elenco dettagliato dei nodi critici, svincoli, valichi/gallerie, barriere autostradali e punti di rallentamento lungo la tratta.\n3) SITUAZIONE ARRIVO (${body.dropoff_point}): analisi contesto locale, viabilita in avvicinamento e criticita.",
+  "choke_points": "Testo strutturato in 3 sotto-blocchi chiari:\n1) SITUAZIONE PARTENZA (${body.pickup_point}): analisi viabilita, ZTL, varchi riservati/accessi e criticita attuali (inclusi eventuali presidi/scioperi di settore).\n2) CHOKE POINTS ITINERARIO PRINCIPALE (PERCORSO A): elenco dettagliato dei nodi critici, svincoli, valichi/gallerie, barriere autostradali e punti di rallentamento lungo la tratta.\n3) SITUAZIONE ARRIVO (${body.dropoff_point}): analisi contesto locale, viabilita in avvicinamento, varchi e criticita.",
   "safe_havens": "Elenco di 4-6 presidi strategici reali (Stazioni Carabinieri, Sottosezioni Polizia Stradale, Commissariati, aree sicure presidiate) posizionati presso partenza, snodi intermedi lungo l'itinerario e arrivo. IMPORTANTE: scrivi UN SOLO PRESIDIO PER RIGA con indirizzo/localita precisa (es. Sottosezione Polizia Stradale Firenze Nord - A1), senza elenchi puntati o numeri all'inizio della riga, cosi ogni riga generera un link diretto a Google Maps.",
-  "medical_facilities": "Elenco di 3-5 strutture ospedaliere reali con Pronto Soccorso / DEA di I o II livello lungo il corridoio e in prossimita di partenza e arrivo. IMPORTANTE: scrivi UNA SOLA STRUTTURA PER RIGA con citta/indirizzo (es. Ospedale Maggiore Carlo Alberto Pizzardi Bologna), senza elenchi puntati o numeri.",
+  "medical_facilities": "Elenco di 3-5 strutture ospedaliere reali (dando priorita alle eventuali strutture fiduciarie indicate, seguite da strutture con Pronto Soccorso / DEA di I o II livello lungo il corridoio). IMPORTANTE: scrivi UNA SOLA STRUTTURA PER RIGA con citta/indirizzo (es. Ospedale Maggiore Carlo Alberto Pizzardi Bologna), senza elenchi puntati o numeri.",
   "evacuation_route": "PIANO B (ITINERARIO ALTERNATIVO & ESFILTRAZIONE): descrivi una rotta alternativa completa e concreta (es. direttrice autostradale secondaria, superstrada E45/A15/statali principali) indicando esattamente a quale svincolo deviare in caso di blocco o emergenza sul Percorso A, piu le vie di esfiltrazione rapida dall'area di destinazione.",
   "emergency_contacts": "Numeri e riferimenti operativi pertinenti alla tratta (NUE 112, CCISS Viaggiare Informati 1518, Polizia Stradale compartimenti interessati, Centrale Operativa)."
 }`
@@ -193,7 +224,7 @@ Restituisci EXCLUSIVAMENTE un oggetto JSON valido (nessun testo prima o dopo, ne
     await supabase.from('audit_logs').insert([
       {
         user_email: user.email || '',
-        action: `AI_ROUTE_RISK_ANALYSIS (${body.client_vip}: ${body.pickup_point} -> ${body.dropoff_point}) -> ${threatLevel}`,
+        action: `AI_ROUTE_RISK_ANALYSIS [${sectorCode}] (${body.client_vip}: ${body.pickup_point} -> ${body.dropoff_point}) -> ${threatLevel}`,
         status: 'SUCCESS',
       },
     ])
