@@ -1,4 +1,4 @@
- 'use client'
+'use client'
 
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
@@ -31,6 +31,8 @@ export interface Mission {
   id: string
   created_at: string
   client_vip: string
+  client_sector?: string | null
+  trusted_medical_facilities?: string | null
   start_time: string
   end_time: string
   pickup_point: string
@@ -79,6 +81,23 @@ interface OperationalSiteOption {
   address: string
   site_type: string
   maps_url?: string | null
+}
+
+const SECTOR_OPTIONS = [
+  { value: 'SANITA_OSPEDALIERO', label: 'Sanità / Ospedaliero (Imprenditore)' },
+  { value: 'CORPORATE', label: 'Corporate / Executive' },
+  { value: 'ISTITUZIONALE', label: 'Istituzionale / Relazioni Pubbliche' },
+  { value: 'INDUSTRIAL', label: 'Industrial / Infrastrutture' },
+] as const
+
+function formatSectorBadge(raw?: string | null): string | null {
+  if (!raw) return null
+  const upper = raw.toUpperCase()
+  if (upper.includes('SANIT') || upper.includes('OSPEDAL')) return 'Sanità / Ospedaliero'
+  if (upper === 'ISTITUZIONALE') return 'Istituzionale'
+  if (upper === 'INDUSTRIAL') return 'Industrial'
+  if (upper === 'CORPORATE') return 'Corporate'
+  return raw
 }
 
 const FLEET_CATEGORIES = ['Blindate', 'Scorta', 'Executive', 'Low-Profile'] as const
@@ -1442,6 +1461,8 @@ export default function MissionBoard({
   const [expandedDebriefId, setExpandedDebriefId] = useState<string | null>(null)
 
   const [clientVip, setClientVip] = useState('')
+  const [clientSector, setClientSector] = useState('SANITA_OSPEDALIERO')
+  const [trustedMedicalFacilities, setTrustedMedicalFacilities] = useState('')
   const [startTime, setStartTime] = useState('')
   const [endTime, setEndTime] = useState('')
   const [pickupPoint, setPickupPoint] = useState('')
@@ -1540,6 +1561,8 @@ export default function MissionBoard({
   const resetMissionForm = () => {
     setEditingMissionId(null)
     setClientVip('')
+    setClientSector('SANITA_OSPEDALIERO')
+    setTrustedMedicalFacilities('')
     setStartTime('')
     setEndTime('')
     setPickupPoint('')
@@ -1558,6 +1581,8 @@ export default function MissionBoard({
     setError(null)
     setEditingMissionId(mission.id)
     setClientVip(mission.client_vip || '')
+    setClientSector(mission.client_sector || 'SANITA_OSPEDALIERO')
+    setTrustedMedicalFacilities(mission.trusted_medical_facilities || '')
     setStartTime(toLocalInputFormat(mission.start_time))
     setEndTime(toLocalInputFormat(mission.end_time))
     setPickupPoint(mission.pickup_point || '')
@@ -1647,11 +1672,16 @@ export default function MissionBoard({
   const handleDownloadMissionIcs = (mission: Mission) => {
     const risk = riskList.find((r) => r.mission_id === mission.id)
     const legLines = formatLegsSummaryLines(mission.route_legs)
+    const sectorText = formatSectorBadge(mission.client_sector)
     const descParts = [
+      sectorText ? `Profilo Operativo: ${sectorText}` : null,
       `Tratta: ${mission.pickup_point} -> ${mission.dropoff_point}`,
       legLines.length > 0 ? `Tappe Multimodali:\n${legLines.join('\n')}` : null,
       `Assetto: ${mission.assigned_vehicle}`,
       `Operatore: ${formatOperatorLabel(mission.assigned_operator_id)}`,
+      mission.trusted_medical_facilities
+        ? `Presidi Medici Fiduciari: ${mission.trusted_medical_facilities}`
+        : null,
       risk?.threat_level ? `Livello Rischio: ${risk.threat_level}` : null,
       risk?.safe_havens ? `Safe Havens:\n${risk.safe_havens}` : null,
       risk?.evacuation_route ? `Piano B:\n${risk.evacuation_route}` : null,
@@ -1690,9 +1720,11 @@ export default function MissionBoard({
     const brief = isAdmin ? briefList.find((b) => b.mission_id === mission.id) : undefined
     const legLines = formatLegsSummaryLines(mission.route_legs)
     const debrief = mission.debriefing
+    const sectorText = formatSectorBadge(mission.client_sector)
 
     const lines = [
       `SCHEDA MISSIONE & ANALISI TATTICA - ${mission.client_vip.toUpperCase()}`,
+      sectorText ? `Profilo Operativo: ${sectorText}` : null,
       `Stato: ${mission.status.toUpperCase()}${
         mission.debriefing_completed_at ? ' (ARCHIVIATA IN REGISTRO)' : ''
       } | Livello Rischio: ${risk?.threat_level || 'NON VALUTATO'}`,
@@ -1701,6 +1733,9 @@ export default function MissionBoard({
       legLines.length > 0 ? `\nPIANO DI VIAGGIO MULTIMODALE:\n${legLines.join('\n')}` : null,
       `Rotta Maps: ${buildMapsRouteUrl(mission.pickup_point, mission.dropoff_point)}`,
       `Assetto: ${mission.assigned_vehicle} | Operatore: ${formatOperatorLabel(mission.assigned_operator_id)}`,
+      mission.trusted_medical_facilities
+        ? `Strutture Sanitarie Fiduciarie (OPSEC): ${mission.trusted_medical_facilities}`
+        : null,
       mission.notes ? `Note Logistica: ${mission.notes}` : null,
       debrief
         ? `\nDEBRIEFING OPERATIVO ARCHIVIATO:\nEsito: ${debrief.outcome} | Conclusione: ${formatDateTime(
@@ -1750,6 +1785,7 @@ export default function MissionBoard({
     const brief = isAdmin ? briefList.find((b) => b.mission_id === mission.id) : undefined
     const legLines = formatLegsSummaryLines(mission.route_legs)
     const debrief = mission.debriefing
+    const sectorText = formatSectorBadge(mission.client_sector)
 
     const debriefHtml = debrief
       ? `
@@ -1813,7 +1849,7 @@ export default function MissionBoard({
       <body>
         <div class="header">
           <div>
-            <div class="tag">SCHEDA OPERATIVA &amp; TRAVEL RISK ASSESSMENT</div>
+            <div class="tag">SCHEDA OPERATIVA &amp; TRAVEL RISK ASSESSMENT${sectorText ? ` &bull; ${escapeHtml(sectorText)}` : ''}</div>
             <h1>${escapeHtml(mission.client_vip)}</h1>
           </div>
           <div style="text-align:right;">
@@ -1826,6 +1862,7 @@ export default function MissionBoard({
           <div><strong>Finestra Oraria:</strong><br/>${escapeHtml(formatDateTime(mission.start_time))} &rarr; ${escapeHtml(formatDateTime(mission.end_time))}</div>
           <div><strong>Assetto &amp; Operatore:</strong><br/>${escapeHtml(mission.assigned_vehicle)} | ${escapeHtml(formatOperatorLabel(mission.assigned_operator_id))}</div>
           <div style="grid-column: span 2;"><strong>Itinerario Generale:</strong><br/>${escapeHtml(mission.pickup_point)} &rarr; ${escapeHtml(mission.dropoff_point)}</div>
+          ${mission.trusted_medical_facilities ? `<div style="grid-column: span 2;"><strong>Strutture Sanitarie Fiduciarie (OPSEC):</strong> ${escapeHtml(mission.trusted_medical_facilities)}</div>` : ''}
           ${mission.notes ? `<div style="grid-column: span 2;"><strong>Note Logistica:</strong> ${escapeHtml(mission.notes)}</div>` : ''}
         </div>
 
@@ -2040,6 +2077,9 @@ export default function MissionBoard({
           lines.push(`   Tappe Multimodali:\n   ${legLines.join('\n   ')}`)
         }
         lines.push(`   Assetto: ${m.assigned_vehicle} | Op: ${formatOperatorLabel(m.assigned_operator_id)}`)
+        if (m.trusted_medical_facilities) {
+          lines.push(`   Presidi Medici Fiduciari: ${m.trusted_medical_facilities}`)
+        }
         if (brief?.counterpart_name) {
           lines.push(
             `   Incontro: ${brief.counterpart_name}${brief.counterpart_role ? ' (' + brief.counterpart_role + ')' : ''}`
@@ -2139,6 +2179,7 @@ export default function MissionBoard({
                     <div><strong>Tratta Generale:</strong> ${escapeHtml(m.pickup_point)} &rarr; ${escapeHtml(m.dropoff_point)}</div>
                     ${legLines.length > 0 ? `<div><strong>Tappe Multimodali:</strong><br/>${legLines.map((l) => escapeHtml(l)).join('<br/>')}</div>` : ''}
                     <div><strong>Assetto:</strong> ${escapeHtml(m.assigned_vehicle)} | <strong>Operatore:</strong> ${escapeHtml(formatOperatorLabel(m.assigned_operator_id))}</div>
+                    ${m.trusted_medical_facilities ? `<div><strong>Presidi Medici Fiduciari:</strong> ${escapeHtml(m.trusted_medical_facilities)}</div>` : ''}
                     ${brief?.counterpart_name ? `<div><strong>Interlocutore:</strong> ${escapeHtml(brief.counterpart_name)}</div>` : ''}
                     ${brief?.travel_booking_ref ? `<div><strong>Travel/PNR:</strong> ${escapeHtml(brief.travel_booking_ref)}</div>` : ''}
                   </div>
@@ -2460,6 +2501,8 @@ export default function MissionBoard({
           .from('missions')
           .update({
             client_vip: clientVip.trim(),
+            client_sector: clientSector || 'SANITA_OSPEDALIERO',
+            trusted_medical_facilities: trustedMedicalFacilities.trim() || null,
             start_time: new Date(startTime).toISOString(),
             end_time: new Date(endTime).toISOString(),
             pickup_point: pickupPoint.trim(),
@@ -2479,7 +2522,7 @@ export default function MissionBoard({
         await supabase.from('audit_logs').insert([
           {
             user_email: userEmail,
-            action: `MISSION_UPDATE (${clientVip.trim()}${
+            action: `MISSION_UPDATE [${clientSector}] (${clientVip.trim()}${
               normalizedLegs.length > 0 ? ` - ${normalizedLegs.length} tappe` : ''
             })`,
             status: 'SUCCESS',
@@ -2498,6 +2541,8 @@ export default function MissionBoard({
           .insert([
             {
               client_vip: clientVip.trim(),
+              client_sector: clientSector || 'SANITA_OSPEDALIERO',
+              trusted_medical_facilities: trustedMedicalFacilities.trim() || null,
               start_time: new Date(startTime).toISOString(),
               end_time: new Date(endTime).toISOString(),
               pickup_point: pickupPoint.trim(),
@@ -2519,7 +2564,7 @@ export default function MissionBoard({
         await supabase.from('audit_logs').insert([
           {
             user_email: userEmail,
-            action: `MISSION_CREATE (${clientVip.trim()}${
+            action: `MISSION_CREATE [${clientSector}] (${clientVip.trim()}${
               normalizedLegs.length > 0 ? ` - ${normalizedLegs.length} tappe` : ''
             })`,
             status: 'SUCCESS',
@@ -2984,6 +3029,8 @@ export default function MissionBoard({
                         resetMissionForm()
                       } else {
                         setEditingMissionId(null)
+                        setClientSector('SANITA_OSPEDALIERO')
+                        setTrustedMedicalFacilities('')
                         setAutoAiOnCreate(true)
                         setShowFleet(false)
                         setShowMorningBrief(false)
@@ -3265,7 +3312,7 @@ export default function MissionBoard({
                     required
                     value={clientVip}
                     onChange={(e) => setClientVip(e.target.value)}
-                    placeholder="Denominazione soggetto o codice"
+                    placeholder="Denominazione soggetto o codice (es. Dott. RS)"
                     className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
                   />
                 </div>
@@ -3287,6 +3334,36 @@ export default function MissionBoard({
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Profilo / Settore Operativo Soggetto *
+                  </label>
+                  <select
+                    value={clientSector}
+                    onChange={(e) => setClientSector(e.target.value)}
+                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-cyan-200 font-semibold"
+                  >
+                    {SECTOR_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
+                    Strutture Sanitarie Fiduciarie / Prioritarie (OPSEC)
+                  </label>
+                  <input
+                    type="text"
+                    value={trustedMedicalFacilities}
+                    onChange={(e) => setTrustedMedicalFacilities(e.target.value)}
+                    placeholder="Es. Clinica Privata X, Policlinico Y (reparto riservato)"
+                    className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
+                  />
                 </div>
 
                 <div>
@@ -3393,7 +3470,7 @@ export default function MissionBoard({
                     required
                     value={pickupPoint}
                     onChange={(e) => setPickupPoint(e.target.value)}
-                    placeholder="Es. [HQ-EUR] Seven Holding S.p.A. — Piazza Luigi Sturzo, 15, Roma"
+                    placeholder="Es. [HQ-EUR] Sede Direzionale — Indirizzo partenza"
                     className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
                   />
                 </div>
@@ -3431,7 +3508,7 @@ export default function MissionBoard({
                     required
                     value={dropoffPoint}
                     onChange={(e) => setDropoffPoint(e.target.value)}
-                    placeholder="Es. Aeroporto Fiumicino (FCO) / Indirizzo destinazione"
+                    placeholder="Es. Polo Ospedaliero / Aeroporto / Indirizzo destinazione"
                     className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
                   />
                 </div>
@@ -3579,7 +3656,7 @@ export default function MissionBoard({
                               onChange={(e) =>
                                 handleUpdateDraftLeg(leg.id, 'destination', e.target.value)
                               }
-                              placeholder="Es. Nairobi (NBO)"
+                              placeholder="Es. Destinazione tappa"
                               className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
                             />
                           </div>
@@ -3594,7 +3671,7 @@ export default function MissionBoard({
                               onChange={(e) =>
                                 handleUpdateDraftLeg(leg.id, 'carrier_code', e.target.value)
                               }
-                              placeholder="Es. Volo KQ125"
+                              placeholder="Es. Volo / Treno"
                               className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
                             />
                           </div>
@@ -3635,7 +3712,7 @@ export default function MissionBoard({
                               type="text"
                               value={leg.notes}
                               onChange={(e) => handleUpdateDraftLeg(leg.id, 'notes', e.target.value)}
-                              placeholder="Es. Terminal, Gate, Dogana, Scorta locale"
+                              placeholder="Es. Terminal, Varco riservato, Dogana, Scorta locale"
                               className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
                             />
                           </div>
@@ -3658,7 +3735,7 @@ export default function MissionBoard({
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Accesso carraio, pass ZTL, tempi di attesa, dotazioni"
+                  placeholder="Varco direzionale, pass ZTL, tempi di attesa, dotazioni"
                   className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
                 />
               </div>
@@ -3674,7 +3751,7 @@ export default function MissionBoard({
                   <span>
                     {editingMissionId
                       ? 'Ricalcola automaticamente Valutazione Rischio AI Real-Time al salvataggio'
-                      : 'Elabora automaticamente Valutazione Rischio AI Real-Time (Tappe, Profilo Paese, Safe Havens & Piano B)'}
+                      : 'Elabora automaticamente Valutazione Rischio AI Real-Time (Settore, Tappe, Safe Havens & Piano B)'}
                   </span>
                 </label>
 
@@ -3711,6 +3788,7 @@ export default function MissionBoard({
                 const canCompileDebrief = isClosed && !isArchived && (isExecutor || isAdmin)
                 const canUserClose = !isClosed && (isAdmin || isExecutor)
                 const canOperatorUpdate = !isClosed && (isAdmin || isExecutor)
+                const sectorBadgeLabel = formatSectorBadge(mission.client_sector)
 
                 const risk = riskList.find((r) => r.mission_id === mission.id)
                 const brief = isAdmin
@@ -3759,6 +3837,12 @@ export default function MissionBoard({
                           >
                             {mission.status}
                           </span>
+
+                          {sectorBadgeLabel && (
+                            <span className="px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold bg-cyan-950/70 text-cyan-300 border-cyan-700/80">
+                              {sectorBadgeLabel}
+                            </span>
+                          )}
 
                           {isArchived && (
                             <span className="px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold bg-emerald-950/70 text-emerald-300 border-emerald-700">
@@ -3851,6 +3935,15 @@ export default function MissionBoard({
                             Rotta Maps ↗
                           </a>
                         </div>
+
+                        {mission.trusted_medical_facilities && (
+                          <div className="text-xs sm:text-sm text-cyan-300">
+                            <span className="text-neutral-400 font-semibold">
+                              Presidi Medici Fiduciari (OPSEC):
+                            </span>{' '}
+                            {mission.trusted_medical_facilities}
+                          </div>
+                        )}
 
                         {missionLegs.length > 0 && (
                           <div className="mt-2 bg-neutral-900 border border-neutral-800 rounded-lg p-3 space-y-1.5 text-xs sm:text-sm">
