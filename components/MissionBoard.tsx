@@ -91,6 +91,21 @@ interface AgendaAppointmentOption {
   status?: string
 }
 
+interface ExecutiveContactItem {
+  id: string
+  full_name: string
+  organization: string | null
+  role_title: string | null
+  access_tier: string
+  is_unwanted?: boolean
+}
+
+interface VipPreferenceItem {
+  id: string
+  category: string
+  title: string
+}
+
 const SECTOR_OPTIONS = [
   { value: 'SANITA_OSPEDALIERO', label: 'Sanità / Ospedaliero (Imprenditore)' },
   { value: 'CORPORATE', label: 'Corporate / Executive' },
@@ -1432,6 +1447,8 @@ export default function MissionBoard({
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [sites, setSites] = useState<OperationalSiteOption[]>([])
   const [agendaAppointments, setAgendaAppointments] = useState<AgendaAppointmentOption[]>([])
+  const [executiveContacts, setExecutiveContacts] = useState<ExecutiveContactItem[]>([])
+  const [vipPreferences, setVipPreferences] = useState<VipPreferenceItem[]>([])
   const [riskList, setRiskList] = useState<RiskAssessment[]>([])
   const [briefList, setBriefList] = useState<ExecutiveBrief[]>([])
 
@@ -1916,7 +1933,7 @@ export default function MissionBoard({
   }
 
   const loadAssets = useCallback(async () => {
-    const [opsRes, vehRes, riskRes, sitesRes, apptsRes] = await Promise.all([
+    const [opsRes, vehRes, riskRes, sitesRes, apptsRes, contactsRes, prefsRes] = await Promise.all([
       supabase
         .from('profiles')
         .select('id, email, full_name, callsign, role, is_active')
@@ -1930,6 +1947,14 @@ export default function MissionBoard({
         .select('id, title, participants, start_time, status')
         .order('start_time', { ascending: false })
         .limit(60),
+      supabase
+        .from('executive_contacts')
+        .select('id, full_name, organization, role_title, access_tier, is_unwanted')
+        .order('full_name', { ascending: true }),
+      supabase
+        .from('vip_preferences')
+        .select('id, category, title')
+        .order('title', { ascending: true }),
     ])
 
     if (opsRes.data) {
@@ -1942,6 +1967,20 @@ export default function MissionBoard({
     if (riskRes.data) setRiskList(riskRes.data)
     if (sitesRes.data) setSites(sitesRes.data as OperationalSiteOption[])
     if (apptsRes.data) setAgendaAppointments(apptsRes.data as AgendaAppointmentOption[])
+
+    if (contactsRes.data) {
+      setExecutiveContacts(contactsRes.data as ExecutiveContactItem[])
+    } else if (contactsRes.error) {
+      const fallbackContacts = await supabase
+        .from('executive_contacts')
+        .select('id, full_name, organization, role_title, access_tier')
+        .order('full_name', { ascending: true })
+      if (fallbackContacts.data) {
+        setExecutiveContacts(fallbackContacts.data as ExecutiveContactItem[])
+      }
+    }
+
+    if (prefsRes.data) setVipPreferences(prefsRes.data as VipPreferenceItem[])
 
     if (isAdmin) {
       const briefRes = await supabase.from('mission_executive_briefs').select('*')
@@ -2896,6 +2935,21 @@ export default function MissionBoard({
       addUnique(recurringSubjects, b.counterpart_name)
     }
 
+    const directoryContacts: string[] = []
+    const directoryOrgs: string[] = []
+    for (const c of executiveContacts) {
+      const isUnwanted =
+        Boolean(c.is_unwanted) || c.access_tier === 'NON GRADITO / DIVIETO ACCESSO'
+      if (isUnwanted) continue
+      const contactLabel = c.organization
+        ? `${c.full_name} (${c.organization})`
+        : c.full_name
+      addUnique(directoryContacts, contactLabel)
+      if (c.organization) {
+        addUnique(directoryOrgs, c.organization)
+      }
+    }
+
     const agendaTitles: string[] = []
     const agendaPeople: string[] = []
     for (const appt of agendaAppointments) {
@@ -2908,18 +2962,32 @@ export default function MissionBoard({
       }
     }
 
+    const vipPrefTitles: string[] = []
+    for (const pref of vipPreferences) {
+      addUnique(vipPrefTitles, pref.title)
+    }
+
     const groups: { group: string; items: string[] }[] = []
     if (recurringSubjects.length > 0) {
-      groups.push({ group: 'Soggetti / VIP & Controparti', items: recurringSubjects })
+      groups.push({ group: 'Soggetti / VIP Ricorrenti', items: recurringSubjects })
+    }
+    if (directoryContacts.length > 0) {
+      groups.push({ group: 'Rubrica Strategica — Contatti & Referenti', items: directoryContacts })
+    }
+    if (directoryOrgs.length > 0) {
+      groups.push({ group: 'Rubrica Strategica — Aziende / Enti', items: directoryOrgs })
     }
     if (agendaPeople.length > 0) {
-      groups.push({ group: 'Persone / Partecipanti in Agenda', items: agendaPeople })
+      groups.push({ group: 'Agenda — Partecipanti', items: agendaPeople })
     }
     if (agendaTitles.length > 0) {
-      groups.push({ group: 'Oggetti Appuntamento in Agenda', items: agendaTitles })
+      groups.push({ group: 'Agenda — Appuntamenti / Oggetti', items: agendaTitles })
+    }
+    if (vipPrefTitles.length > 0) {
+      groups.push({ group: 'Preferenze VIP — Standard & Voci', items: vipPrefTitles })
     }
     return groups
-  }, [missions, briefList, agendaAppointments])
+  }, [missions, briefList, executiveContacts, agendaAppointments, vipPreferences])
 
   const statusBadge = (status: Mission['status']) => {
     if (status === 'pianificata') return 'bg-amber-950/60 text-amber-300 border-amber-700'
@@ -3376,7 +3444,7 @@ export default function MissionBoard({
                   </label>
                   {agendaSubjectOptions.length > 0 && (
                     <select
-                      aria-label="Seleziona cliente, persona o oggetto da agenda"
+                      aria-label="Seleziona cliente, persona o oggetto da agenda, rubrica o preferenze"
                       value=""
                       onChange={(e) => {
                         if (e.target.value) {
@@ -3385,7 +3453,7 @@ export default function MissionBoard({
                       }}
                       className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-blue-300"
                     >
-                      <option value="">-- Seleziona da Agenda / Soggetti Registrati --</option>
+                      <option value="">-- Seleziona da Agenda / Rubrica / Preferenze VIP --</option>
                       {agendaSubjectOptions.map((grp) => (
                         <optgroup key={grp.group} label={grp.group}>
                           {grp.items.map((item, idx) => (
