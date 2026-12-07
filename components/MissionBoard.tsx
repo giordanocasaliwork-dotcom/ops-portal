@@ -1,4 +1,4 @@
-'use client'
+ 'use client'
 
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
@@ -83,16 +83,26 @@ interface OperationalSiteOption {
   maps_url?: string | null
 }
 
+interface AgendaAppointmentOption {
+  id: string
+  title: string
+  participants?: string | null
+  start_time?: string
+  status?: string
+}
+
 const SECTOR_OPTIONS = [
   { value: 'SANITA_OSPEDALIERO', label: 'Sanità / Ospedaliero (Imprenditore)' },
   { value: 'CORPORATE', label: 'Corporate / Executive' },
   { value: 'ISTITUZIONALE', label: 'Istituzionale / Relazioni Pubbliche' },
   { value: 'INDUSTRIAL', label: 'Industrial / Infrastrutture' },
+  { value: 'NON_SPECIFICATO', label: 'Non specificato' },
 ] as const
 
 function formatSectorBadge(raw?: string | null): string | null {
   if (!raw) return null
   const upper = raw.toUpperCase()
+  if (upper === 'NON_SPECIFICATO') return null
   if (upper.includes('SANIT') || upper.includes('OSPEDAL')) return 'Sanità / Ospedaliero'
   if (upper === 'ISTITUZIONALE') return 'Istituzionale'
   if (upper === 'INDUSTRIAL') return 'Industrial'
@@ -1421,6 +1431,7 @@ export default function MissionBoard({
   const [operators, setOperators] = useState<OperatorOption[]>([])
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [sites, setSites] = useState<OperationalSiteOption[]>([])
+  const [agendaAppointments, setAgendaAppointments] = useState<AgendaAppointmentOption[]>([])
   const [riskList, setRiskList] = useState<RiskAssessment[]>([])
   const [briefList, setBriefList] = useState<ExecutiveBrief[]>([])
 
@@ -1905,7 +1916,7 @@ export default function MissionBoard({
   }
 
   const loadAssets = useCallback(async () => {
-    const [opsRes, vehRes, riskRes, sitesRes] = await Promise.all([
+    const [opsRes, vehRes, riskRes, sitesRes, apptsRes] = await Promise.all([
       supabase
         .from('profiles')
         .select('id, email, full_name, callsign, role, is_active')
@@ -1914,6 +1925,11 @@ export default function MissionBoard({
       supabase.from('vehicles').select('*').order('callsign', { ascending: true }),
       supabase.from('mission_risk_assessments').select('*'),
       supabase.from('operational_sites').select('*').order('callsign', { ascending: true }),
+      supabase
+        .from('executive_appointments')
+        .select('id, title, participants, start_time, status')
+        .order('start_time', { ascending: false })
+        .limit(60),
     ])
 
     if (opsRes.data) {
@@ -1925,6 +1941,7 @@ export default function MissionBoard({
     if (vehRes.data) setVehicles(vehRes.data)
     if (riskRes.data) setRiskList(riskRes.data)
     if (sitesRes.data) setSites(sitesRes.data as OperationalSiteOption[])
+    if (apptsRes.data) setAgendaAppointments(apptsRes.data as AgendaAppointmentOption[])
 
     if (isAdmin) {
       const briefRes = await supabase.from('mission_executive_briefs').select('*')
@@ -2501,7 +2518,7 @@ export default function MissionBoard({
           .from('missions')
           .update({
             client_vip: clientVip.trim(),
-            client_sector: clientSector || 'SANITA_OSPEDALIERO',
+            client_sector: clientSector || 'NON_SPECIFICATO',
             trusted_medical_facilities: trustedMedicalFacilities.trim() || null,
             start_time: new Date(startTime).toISOString(),
             end_time: new Date(endTime).toISOString(),
@@ -2541,7 +2558,7 @@ export default function MissionBoard({
           .insert([
             {
               client_vip: clientVip.trim(),
-              client_sector: clientSector || 'SANITA_OSPEDALIERO',
+              client_sector: clientSector || 'NON_SPECIFICATO',
               trusted_medical_facilities: trustedMedicalFacilities.trim() || null,
               start_time: new Date(startTime).toISOString(),
               end_time: new Date(endTime).toISOString(),
@@ -2853,6 +2870,56 @@ export default function MissionBoard({
     }
     return groups
   }, [sites])
+
+  const groupedMedicalSiteOptions = useMemo(() => {
+    const deaGroup = groupedSiteOptions.find((g) => g.category === 'DEA')
+    const otherGroups = groupedSiteOptions.filter((g) => g.category !== 'DEA')
+    return deaGroup ? [deaGroup, ...otherGroups] : otherGroups
+  }, [groupedSiteOptions])
+
+  const agendaSubjectOptions = useMemo(() => {
+    const seen = new Set<string>()
+    const addUnique = (target: string[], raw?: string | null) => {
+      const val = String(raw || '').trim()
+      if (!val) return
+      const key = val.toLowerCase()
+      if (seen.has(key)) return
+      seen.add(key)
+      target.push(val)
+    }
+
+    const recurringSubjects: string[] = []
+    for (const m of missions) {
+      addUnique(recurringSubjects, m.client_vip)
+    }
+    for (const b of briefList) {
+      addUnique(recurringSubjects, b.counterpart_name)
+    }
+
+    const agendaTitles: string[] = []
+    const agendaPeople: string[] = []
+    for (const appt of agendaAppointments) {
+      addUnique(agendaTitles, appt.title)
+      if (appt.participants) {
+        const parts = appt.participants.split(/[,;/]+/)
+        for (const p of parts) {
+          addUnique(agendaPeople, p)
+        }
+      }
+    }
+
+    const groups: { group: string; items: string[] }[] = []
+    if (recurringSubjects.length > 0) {
+      groups.push({ group: 'Soggetti / VIP & Controparti', items: recurringSubjects })
+    }
+    if (agendaPeople.length > 0) {
+      groups.push({ group: 'Persone / Partecipanti in Agenda', items: agendaPeople })
+    }
+    if (agendaTitles.length > 0) {
+      groups.push({ group: 'Oggetti Appuntamento in Agenda', items: agendaTitles })
+    }
+    return groups
+  }, [missions, briefList, agendaAppointments])
 
   const statusBadge = (status: Mission['status']) => {
     if (status === 'pianificata') return 'bg-amber-950/60 text-amber-300 border-amber-700'
@@ -3307,12 +3374,35 @@ export default function MissionBoard({
                   <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
                     Cliente / VIP / Oggetto Agenda *
                   </label>
+                  {agendaSubjectOptions.length > 0 && (
+                    <select
+                      aria-label="Seleziona cliente, persona o oggetto da agenda"
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          setClientVip(e.target.value)
+                        }
+                      }}
+                      className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-blue-300"
+                    >
+                      <option value="">-- Seleziona da Agenda / Soggetti Registrati --</option>
+                      {agendaSubjectOptions.map((grp) => (
+                        <optgroup key={grp.group} label={grp.group}>
+                          {grp.items.map((item, idx) => (
+                            <option key={`${grp.group}_${idx}`} value={item}>
+                              {item}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  )}
                   <input
                     type="text"
                     required
                     value={clientVip}
                     onChange={(e) => setClientVip(e.target.value)}
-                    placeholder="Denominazione soggetto o codice (es. Dott. RS)"
+                    placeholder="Seleziona sopra oppure inserisci manualmente (es. Dott. RS)"
                     className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
                   />
                 </div>
@@ -3357,11 +3447,41 @@ export default function MissionBoard({
                   <label className="block text-xs uppercase text-neutral-400 mb-1.5 font-semibold">
                     Strutture Sanitarie Fiduciarie / Prioritarie (OPSEC)
                   </label>
+                  {sites.length > 0 && (
+                    <select
+                      aria-label="Seleziona struttura sanitaria o luogo dal registro"
+                      value=""
+                      onChange={(e) => {
+                        const selected = sites.find((s) => s.id === e.target.value)
+                        if (selected) {
+                          const formatted = formatSiteDisplay(selected)
+                          setTrustedMedicalFacilities((prev) => {
+                            const current = prev.trim()
+                            if (!current) return formatted
+                            if (current.includes(formatted)) return current
+                            return `${current}, ${formatted}`
+                          })
+                        }
+                      }}
+                      className="w-full mb-2 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-base sm:text-xs text-cyan-300"
+                    >
+                      <option value="">-- Seleziona da Registro Sedi / Luoghi (aggiunge) --</option>
+                      {groupedMedicalSiteOptions.map((grp) => (
+                        <optgroup key={grp.category} label={grp.category}>
+                          {grp.items.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              [{s.callsign}] {s.name} ({s.address})
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  )}
                   <input
                     type="text"
                     value={trustedMedicalFacilities}
                     onChange={(e) => setTrustedMedicalFacilities(e.target.value)}
-                    placeholder="Es. Clinica Privata X, Policlinico Y (reparto riservato)"
+                    placeholder="Seleziona sopra o digita (es. Clinica Privata X, Policlinico Y)"
                     className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
                   />
                 </div>
