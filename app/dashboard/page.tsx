@@ -706,10 +706,10 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* 0. LOCALIZZAZIONE & MOVIMENTI R.S. (SOLO ADMIN & OPERATORI) */}
+        {/* 1. LOCALIZZAZIONE & MOVIMENTI R.S. */}
         {!isExecutive && <PrincipalMovementTracker userRole={role} />}
 
-        {/* 0B. COLLEGAMENTO AUTOMATICO TRASFERTE ESTERE <-> SCHEDE PAESI */}
+        {/* COLLEGAMENTO AUTOMATICO TRASFERTE ESTERE <-> SCHEDE PAESI */}
         {!isExecutive && (
           <InternationalTravelBridge
             userEmail={user.email || ''}
@@ -718,40 +718,7 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* 0C. CHECK-IN PERIODICO DI SICUREZZA (DEAD MAN'S SWITCH) */}
-        {!isExecutive && (
-          <SafetyCheckInTimer
-            isAdmin={isAdmin}
-            userEmail={user.email || ''}
-            userId={user.id}
-            onAuditUpdated={handleControlRoomSync}
-          />
-        )}
-
-        {/* 1. AGENDA APPUNTAMENTI & MEETING */}
-        {canAccessExecutivePanels && (
-          <ExecutiveAppointments
-            userEmail={user.email || ''}
-            userId={user.id}
-            onAuditUpdated={handleControlRoomSync}
-          />
-        )}
-
-        {/* 2. METEO LOCALE, TRATTE & EARLY WARNING CALAMITA */}
-        {isAdmin && (
-          <AdminWeatherHazardPanel
-            isAdmin={isAdmin}
-            userEmail={user.email || ''}
-            userId={user.id}
-            missions={missions}
-            onAuditUpdated={handleControlRoomSync}
-          />
-        )}
-
-        {/* 2B. VIABILITA' STRADALE H24 (RAGGIO 50 KM) */}
-        {!isExecutive && <TrafficMonitor userEmail={user.email || ''} />}
-
-        {/* 3. AGENDA DIREZIONALE, FLOTTA & RISK ASSESSMENT */}
+        {/* 2. MISSIONI & FLOTTA */}
         {!isExecutive && (
           <MissionBoard
             initialMissions={missions}
@@ -762,7 +729,7 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* 3B. SCHEDE SOPRALLUOGO PREVENTIVO (ADVANCE RECON) */}
+        {/* 3. AVANSCOPERTA & VARCHI */}
         {!isExecutive && (
           <AdvanceReconPanel
             isAdmin={isAdmin}
@@ -772,7 +739,40 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* 3C. REGISTRO CAMBIO TURNO & SCADENZIARIO OPERATORI */}
+        {/* 4. CHECK-IN PERIODICO DI SICUREZZA (DEAD MAN'S SWITCH) */}
+        {!isExecutive && (
+          <SafetyCheckInTimer
+            isAdmin={isAdmin}
+            userEmail={user.email || ''}
+            userId={user.id}
+            onAuditUpdated={handleControlRoomSync}
+          />
+        )}
+
+        {/* 5. AGENDA APPUNTAMENTI & MEETING */}
+        {canAccessExecutivePanels && (
+          <ExecutiveAppointments
+            userEmail={user.email || ''}
+            userId={user.id}
+            onAuditUpdated={handleControlRoomSync}
+          />
+        )}
+
+        {/* 6. METEO LOCALE, TRATTE & EARLY WARNING CALAMITA */}
+        {isAdmin && (
+          <AdminWeatherHazardPanel
+            isAdmin={isAdmin}
+            userEmail={user.email || ''}
+            userId={user.id}
+            missions={missions}
+            onAuditUpdated={handleControlRoomSync}
+          />
+        )}
+
+        {/* 7. VIABILITA' STRADALE H24 (RAGGIO 50 KM) */}
+        {!isExecutive && <TrafficMonitor userEmail={user.email || ''} />}
+
+        {/* 8. REGISTRO CAMBIO TURNO & SCADENZIARIO OPERATORI */}
         {!isExecutive && (
           <ShiftAndCertsPanel
             isAdmin={isAdmin}
@@ -782,7 +782,7 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* 4. GATEKEEPING, RUBRICA STRATEGICA & PREFERENZE VIP */}
+        {/* 9. GATEKEEPING, RUBRICA STRATEGICA & PREFERENZE VIP */}
         {canAccessExecutivePanels && (
           <ExecutiveHub
             userEmail={user.email || ''}
@@ -790,16 +790,16 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* 5. DELEGHE, TASK & NOTA SPESE */}
+        {/* 10. DELEGHE, TASK & NOTA SPESE */}
         {canAccessExecutivePanels && <OperationsControl {...opsControlProps} />}
 
-        {/* 6. PROCEDURE OPERATIVE / SOP */}
+        {/* 11. PROCEDURE OPERATIVE / SOP */}
         {!isExecutive && <SopChecklists {...sopProps} />}
 
-        {/* 7. BACKUP & RIPRISTINO */}
+        {/* 12. BACKUP & RIPRISTINO */}
         {isAdmin && <BackupManager {...backupProps} />}
 
-        {/* 8. LOG ATTIVITA' */}
+        {/* 13. LOG ATTIVITA' */}
         {isAdmin && (
           <div className="bg-neutral-900 border border-neutral-800 border-t-2 border-t-neutral-500 rounded-xl p-4 sm:p-6 shadow-xl">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-3.5 mb-4">
