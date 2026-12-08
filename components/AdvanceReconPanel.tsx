@@ -520,14 +520,11 @@ export default function AdvanceReconPanel({
       >
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-400/50 text-xs font-bold uppercase">
-              Avanscoperta &amp; Varchi
-            </span>
-            <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
-              Schede Sopralluogo Preventivo (Advance Recon)
+            <h2 className="px-3 py-1 rounded-md bg-violet-500/20 text-violet-300 border border-violet-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
+              AVANSCOPERTA &amp; VARCHI
             </h2>
           </div>
-          <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+          <p className="text-xs sm:text-sm text-neutral-400 mt-1.5">
             Rilievo tattico varchi, drop-off/pick-up, vie di esfiltrazione, holding room, copertura radio e foto sul posto
           </p>
         </div>
