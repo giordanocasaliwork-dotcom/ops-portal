@@ -18,7 +18,8 @@ import StrategicDirectoryPanel from '../../components/StrategicDirectoryPanel'
 import GatekeepingPanel from '../../components/GatekeepingPanel'
 import OperationalSitesPanel from '../../components/OperationalSitesPanel'
 import VipPreferencesPanel from '../../components/VipPreferencesPanel'
-import OperationsControl from '../../components/OperationsControl'
+import DelegationsTasksPanel from '../../components/DelegationsTasksPanel'
+import ExpenseNotesPanel from '../../components/ExpenseNotesPanel'
 import SopChecklists from '../../components/SopChecklists'
 import BackupManager from '../../components/BackupManager'
 
@@ -351,12 +352,6 @@ export default function DashboardPage() {
     month: 'long',
     year: 'numeric',
   })
-
-  const opsControlProps = {
-    userEmail: user.email || '',
-    isAdmin,
-    onAuditUpdated: handleControlRoomSync,
-  } as Parameters<typeof OperationsControl>[0]
 
   const sopProps = {
     isAdmin,
@@ -741,7 +736,7 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* 4. CHECK-IN PERIODICO DI SICUREZZA (DEAD MAN'S SWITCH) */}
+        {/* 4. DEAD MAN'S SWITCH */}
         {!isExecutive && (
           <SafetyCheckInTimer
             isAdmin={isAdmin}
@@ -807,8 +802,23 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* 9. DELEGHE, TASK & NOTA SPESE */}
-        {canAccessExecutivePanels && <OperationsControl {...opsControlProps} />}
+        {/* 9A. DELEGHE & TASKS */}
+        {canAccessExecutivePanels && (
+          <DelegationsTasksPanel
+            userEmail={user.email || ''}
+            isAdmin={isAdmin}
+            onAuditUpdated={handleControlRoomSync}
+          />
+        )}
+
+        {/* 9B. NOTA SPESE */}
+        {isAdmin && (
+          <ExpenseNotesPanel
+            userEmail={user.email || ''}
+            isAdmin={isAdmin}
+            onAuditUpdated={handleControlRoomSync}
+          />
+        )}
 
         {/* 10. PROCEDURE OPERATIVE / SOP */}
         {!isExecutive && <SopChecklists {...sopProps} />}
