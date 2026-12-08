@@ -3071,14 +3071,11 @@ export default function MissionBoard({
       >
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-400/50 text-xs font-bold uppercase">
-              Operazioni &amp; Flotta
-            </span>
-            <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
-              Agenda Direzionale, Flotta &amp; Registro Missioni
+            <h2 className="px-3 py-1 rounded-md bg-blue-500/20 text-blue-300 border border-blue-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
+              MISSIONI &amp; FLOTTA
             </h2>
           </div>
-          <p className="text-xs sm:text-sm text-neutral-300 mt-1">
+          <p className="text-xs sm:text-sm text-neutral-300 mt-1.5">
             Movimenti multimodali, analisi AI, Safe Havens, Débriefing post-missione e parco auto per categoria
           </p>
         </div>
