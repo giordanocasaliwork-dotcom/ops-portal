@@ -224,15 +224,7 @@ export default function TeamPage() {
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100 p-3.5 sm:p-6 md:p-8 font-sans antialiased">
       <div className="max-w-5xl mx-auto space-y-5 sm:space-y-6">
-        {/* 1. TURNI & PERSONALE (REGISTRO CAMBIO TURNO & SCADENZIARIO) */}
-        <ShiftAndCertsPanel
-          key={teamSyncKey}
-          isAdmin={true}
-          userEmail={adminEmail}
-          userId={adminId}
-        />
-
-        {/* 2. GESTIONE TEAM, CLEARANCE & RUOLI */}
+        {/* 1. GESTIONE TEAM, CLEARANCE & RUOLI */}
         <div className="bg-neutral-900 border border-neutral-800 border-t-2 border-t-amber-500 rounded-xl p-4 sm:p-6 shadow-xl">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-800 pb-4">
             <div>
@@ -392,6 +384,14 @@ export default function TeamPage() {
             })}
           </div>
         </div>
+
+        {/* 2. TURNI & PERSONALE (REGISTRO CAMBIO TURNO & SCADENZIARIO) */}
+        <ShiftAndCertsPanel
+          key={teamSyncKey}
+          isAdmin={true}
+          userEmail={adminEmail}
+          userId={adminId}
+        />
       </div>
     </div>
   )
