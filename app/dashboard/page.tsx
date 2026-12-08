@@ -11,7 +11,6 @@ import AdminWeatherHazardPanel from '../../components/AdminWeatherHazardPanel'
 import TrafficMonitor from '../../components/TrafficMonitor'
 import MissionBoard, { Mission } from '../../components/MissionBoard'
 import AdvanceReconPanel from '../../components/AdvanceReconPanel'
-import ShiftAndCertsPanel from '../../components/ShiftAndCertsPanel'
 import ExecutiveAppointments, {
   ExecutiveAppointment,
 } from '../../components/ExecutiveAppointments'
@@ -784,17 +783,7 @@ export default function DashboardPage() {
         {/* 7. VIABILITA' STRADALE H24 (RAGGIO 50 KM) */}
         {!isExecutive && <TrafficMonitor userEmail={user.email || ''} />}
 
-        {/* 8. REGISTRO CAMBIO TURNO & SCADENZIARIO OPERATORI */}
-        {!isExecutive && (
-          <ShiftAndCertsPanel
-            isAdmin={isAdmin}
-            userEmail={user.email || ''}
-            userId={user.id}
-            onAuditUpdated={handleControlRoomSync}
-          />
-        )}
-
-        {/* 9A. GATEKEEPING SEDI */}
+        {/* 8A. GATEKEEPING SEDI */}
         {canAccessExecutivePanels && (
           <GatekeepingPanel
             userEmail={user.email || ''}
@@ -802,7 +791,7 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* 9B. REGISTRO SEDI & LUOGHI */}
+        {/* 8B. REGISTRO SEDI & LUOGHI */}
         {canAccessExecutivePanels && (
           <OperationalSitesPanel
             userEmail={user.email || ''}
@@ -810,7 +799,7 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* 9C. PREFERENZE VIP */}
+        {/* 8C. PREFERENZE VIP */}
         {canAccessExecutivePanels && (
           <VipPreferencesPanel
             userEmail={user.email || ''}
@@ -818,16 +807,16 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* 10. DELEGHE, TASK & NOTA SPESE */}
+        {/* 9. DELEGHE, TASK & NOTA SPESE */}
         {canAccessExecutivePanels && <OperationsControl {...opsControlProps} />}
 
-        {/* 11. PROCEDURE OPERATIVE / SOP */}
+        {/* 10. PROCEDURE OPERATIVE / SOP */}
         {!isExecutive && <SopChecklists {...sopProps} />}
 
-        {/* 12. BACKUP & RIPRISTINO */}
+        {/* 11. BACKUP & RIPRISTINO */}
         {isAdmin && <BackupManager {...backupProps} />}
 
-        {/* 13. LOG ATTIVITA' */}
+        {/* 12. LOG ATTIVITA' */}
         {isAdmin && (
           <div className="bg-neutral-900 border border-neutral-800 border-t-2 border-t-neutral-500 rounded-xl p-4 sm:p-6 shadow-xl">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-3.5 mb-4">
