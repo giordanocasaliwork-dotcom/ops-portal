@@ -68,7 +68,7 @@ export default function AdvanceReconPanel({
   const supabase = useMemo(() => createClient(), [])
   const formRef = useRef<HTMLFormElement | null>(null)
 
-  const [isPanelOpen, setIsPanelOpen] = useState(true)
+  const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [sheets, setSheets] = useState<AdvanceReconSheet[]>([])
   const [sites, setSites] = useState<OperationalSiteOption[]>([])
   const [operatorLabel, setOperatorLabel] = useState<string>(userEmail || 'Operatore')
@@ -519,18 +519,25 @@ export default function AdvanceReconPanel({
         }
       >
         <div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="px-3 py-1 rounded-md bg-violet-500/20 text-violet-300 border border-violet-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
               AVANSCOPERTA &amp; VARCHI
             </h2>
+            <button
+              type="button"
+              onClick={() => setIsPanelOpen((prev) => !prev)}
+              className="min-h-[34px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-violet-800/70 text-xs uppercase tracking-wider px-3 py-1 rounded-lg transition font-semibold"
+            >
+              {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
+            </button>
           </div>
           <p className="text-xs sm:text-sm text-neutral-400 mt-1.5">
             Rilievo tattico varchi, drop-off/pick-up, vie di esfiltrazione, holding room, copertura radio e foto sul posto
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isPanelOpen && (
+        {isPanelOpen && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -546,16 +553,8 @@ export default function AdvanceReconPanel({
             >
               {showForm ? 'Chiudi Modulo' : '+ Nuovo Sopralluogo'}
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen((prev) => !prev)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-violet-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
-          >
-            {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {isPanelOpen && (
