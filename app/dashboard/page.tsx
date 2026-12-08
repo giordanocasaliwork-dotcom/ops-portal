@@ -15,6 +15,7 @@ import ShiftAndCertsPanel from '../../components/ShiftAndCertsPanel'
 import ExecutiveAppointments, {
   ExecutiveAppointment,
 } from '../../components/ExecutiveAppointments'
+import StrategicDirectoryPanel from '../../components/StrategicDirectoryPanel'
 import ExecutiveHub from '../../components/ExecutiveHub'
 import OperationsControl from '../../components/OperationsControl'
 import SopChecklists from '../../components/SopChecklists'
@@ -749,9 +750,18 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* 5. AGENDA APPUNTAMENTI & MEETING */}
+        {/* 5A. AGENDA APPUNTAMENTI & MEETING */}
         {canAccessExecutivePanels && (
           <ExecutiveAppointments
+            userEmail={user.email || ''}
+            userId={user.id}
+            onAuditUpdated={handleControlRoomSync}
+          />
+        )}
+
+        {/* 5B. RUBRICA STRATEGICA & WATCHLIST */}
+        {canAccessExecutivePanels && (
+          <StrategicDirectoryPanel
             userEmail={user.email || ''}
             userId={user.id}
             onAuditUpdated={handleControlRoomSync}
