@@ -1441,7 +1441,7 @@ export default function MissionBoard({
   const router = useRouter()
   const missionFormRef = useRef<HTMLFormElement | null>(null)
 
-  const [isPanelOpen, setIsPanelOpen] = useState(true)
+  const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [missions, setMissions] = useState<Mission[]>(initialMissions)
   const [operators, setOperators] = useState<OperatorOption[]>([])
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
@@ -3070,122 +3070,119 @@ export default function MissionBoard({
         }
       >
         <div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="px-3 py-1 rounded-md bg-blue-500/20 text-blue-300 border border-blue-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
               MISSIONI &amp; FLOTTA
             </h2>
+            <button
+              type="button"
+              onClick={() => setIsPanelOpen(!isPanelOpen)}
+              className="min-h-[34px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-blue-800/70 text-xs uppercase tracking-wider px-3 py-1 rounded-lg transition font-semibold"
+            >
+              {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
+            </button>
           </div>
           <p className="text-xs sm:text-sm text-neutral-300 mt-1.5">
             Movimenti multimodali, analisi AI, Safe Havens, Débriefing post-missione e parco auto per categoria
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isPanelOpen && (
-            <>
+        {isPanelOpen && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setOnlyMine(!onlyMine)}
+              className={
+                'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase border transition font-semibold ' +
+                (onlyMine
+                  ? 'bg-blue-950 text-blue-200 border-blue-400'
+                  : 'bg-neutral-950 text-neutral-300 border-blue-900/60 hover:border-blue-500/70')
+              }
+            >
+              Le mie ({myMissionsCount})
+            </button>
+
+            {(
+              [
+                { id: 'attive', label: 'Attive' },
+                { id: 'pianificata', label: 'Pianificate' },
+                { id: 'in corso', label: 'In Corso' },
+                { id: 'registro', label: `Registro (${closedRegistryCount})` },
+                { id: 'tutte', label: 'Tutte' },
+              ] as const
+            ).map((tab) => (
               <button
+                key={tab.id}
                 type="button"
-                onClick={() => setOnlyMine(!onlyMine)}
+                onClick={() => setFilter(tab.id)}
                 className={
-                  'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase border transition font-semibold ' +
-                  (onlyMine
-                    ? 'bg-blue-950 text-blue-200 border-blue-400'
+                  'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase border transition flex items-center gap-1.5 ' +
+                  (filter === tab.id
+                    ? 'bg-blue-300 text-neutral-950 border-blue-300 font-bold'
                     : 'bg-neutral-950 text-neutral-300 border-blue-900/60 hover:border-blue-500/70')
                 }
               >
-                Le mie ({myMissionsCount})
+                <span>{tab.label}</span>
+                {tab.id === 'registro' && pendingMyDebriefCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-neutral-950 text-[11px] font-bold animate-pulse">
+                    !
+                  </span>
+                )}
               </button>
+            ))}
 
-              {(
-                [
-                  { id: 'attive', label: 'Attive' },
-                  { id: 'pianificata', label: 'Pianificate' },
-                  { id: 'in corso', label: 'In Corso' },
-                  { id: 'registro', label: `Registro (${closedRegistryCount})` },
-                  { id: 'tutte', label: 'Tutte' },
-                ] as const
-              ).map((tab) => (
+            <button
+              type="button"
+              onClick={() => {
+                setShowFleet(!showFleet)
+                if (!showFleet) {
+                  resetMissionForm()
+                  setShowMorningBrief(false)
+                }
+              }}
+              className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-blue-200 border border-blue-800/70 text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition font-semibold"
+            >
+              {showFleet ? 'Chiudi Flotta' : `Flotta (${vehicles.length})`}
+            </button>
+
+            {isAdmin && (
+              <>
                 <button
-                  key={tab.id}
                   type="button"
-                  onClick={() => setFilter(tab.id)}
-                  className={
-                    'min-h-[38px] px-3 py-1.5 rounded-lg text-xs uppercase border transition flex items-center gap-1.5 ' +
-                    (filter === tab.id
-                      ? 'bg-blue-300 text-neutral-950 border-blue-300 font-bold'
-                      : 'bg-neutral-950 text-neutral-300 border-blue-900/60 hover:border-blue-500/70')
-                  }
+                  onClick={() => {
+                    setShowMorningBrief(!showMorningBrief)
+                    if (!showMorningBrief) {
+                      setShowFleet(false)
+                      resetMissionForm()
+                    }
+                  }}
+                  className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-amber-300 border border-amber-700/80 text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition font-semibold"
                 >
-                  <span>{tab.label}</span>
-                  {tab.id === 'registro' && pendingMyDebriefCount > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-neutral-950 text-[11px] font-bold animate-pulse">
-                      !
-                    </span>
-                  )}
+                  {showMorningBrief ? 'Chiudi Briefing' : 'Morning Briefing'}
                 </button>
-              ))}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowFleet(!showFleet)
-                  if (!showFleet) {
-                    resetMissionForm()
-                    setShowMorningBrief(false)
-                  }
-                }}
-                className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-blue-200 border border-blue-800/70 text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition font-semibold"
-              >
-                {showFleet ? 'Chiudi Flotta' : `Flotta (${vehicles.length})`}
-              </button>
-
-              {isAdmin && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMorningBrief(!showMorningBrief)
-                      if (!showMorningBrief) {
-                        setShowFleet(false)
-                        resetMissionForm()
-                      }
-                    }}
-                    className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-amber-300 border border-amber-700/80 text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition font-semibold"
-                  >
-                    {showMorningBrief ? 'Chiudi Briefing' : 'Morning Briefing'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (showForm) {
-                        resetMissionForm()
-                      } else {
-                        setEditingMissionId(null)
-                        setClientSector('SANITA_OSPEDALIERO')
-                        setTrustedMedicalFacilities('')
-                        setAutoAiOnCreate(true)
-                        setShowFleet(false)
-                        setShowMorningBrief(false)
-                        setShowForm(true)
-                      }
-                    }}
-                    className="min-h-[38px] bg-blue-400 hover:bg-blue-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-1.5 rounded-lg transition"
-                  >
-                    {showForm ? 'Chiudi Modulo' : '+ Nuova Missione'}
-                  </button>
-                </>
-              )}
-            </>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen(!isPanelOpen)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-blue-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
-          >
-            {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
-          </button>
-        </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showForm) {
+                      resetMissionForm()
+                    } else {
+                      setEditingMissionId(null)
+                      setClientSector('SANITA_OSPEDALIERO')
+                      setTrustedMedicalFacilities('')
+                      setAutoAiOnCreate(true)
+                      setShowFleet(false)
+                      setShowMorningBrief(false)
+                      setShowForm(true)
+                    }
+                  }}
+                  className="min-h-[38px] bg-blue-400 hover:bg-blue-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-1.5 rounded-lg transition"
+                >
+                  {showForm ? 'Chiudi Modulo' : '+ Nuova Missione'}
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {isPanelOpen && (
