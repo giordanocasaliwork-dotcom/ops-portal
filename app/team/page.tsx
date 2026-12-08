@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '../../utils/supabase/client'
+import ShiftAndCertsPanel from '../../components/ShiftAndCertsPanel'
 
 interface TeamProfile {
   id: string
@@ -22,6 +23,7 @@ export default function TeamPage() {
   const [adminEmail, setAdminEmail] = useState('')
   const [adminId, setAdminId] = useState('')
   const [members, setMembers] = useState<TeamProfile[]>([])
+  const [teamSyncKey, setTeamSyncKey] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [callsignDrafts, setCallsignDrafts] = useState<{ [id: string]: string }>({})
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
@@ -46,6 +48,7 @@ export default function TeamPage() {
         drafts[m.id] = m.callsign || ''
       })
       setCallsignDrafts(drafts)
+      setTeamSyncKey((prev) => prev + 1)
     }
   }, [supabase])
 
@@ -221,6 +224,15 @@ export default function TeamPage() {
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100 p-3.5 sm:p-6 md:p-8 font-sans antialiased">
       <div className="max-w-5xl mx-auto space-y-5 sm:space-y-6">
+        {/* 1. TURNI & PERSONALE (REGISTRO CAMBIO TURNO & SCADENZIARIO) */}
+        <ShiftAndCertsPanel
+          key={teamSyncKey}
+          isAdmin={true}
+          userEmail={adminEmail}
+          userId={adminId}
+        />
+
+        {/* 2. GESTIONE TEAM, CLEARANCE & RUOLI */}
         <div className="bg-neutral-900 border border-neutral-800 border-t-2 border-t-amber-500 rounded-xl p-4 sm:p-6 shadow-xl">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-800 pb-4">
             <div>
