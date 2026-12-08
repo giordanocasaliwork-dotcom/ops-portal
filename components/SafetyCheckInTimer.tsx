@@ -385,11 +385,8 @@ export default function SafetyCheckInTimer({
       >
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-400/50 text-xs font-bold uppercase">
-              Dead Man&apos;s Switch
-            </span>
-            <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
-              Check-In Periodico di Sicurezza Operatori
+            <h2 className="px-3 py-1 rounded-md bg-teal-500/20 text-teal-300 border border-teal-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
+              DEAD MAN&apos;S SWITCH
             </h2>
             {sessions.length > 0 && (
               <span
@@ -406,7 +403,7 @@ export default function SafetyCheckInTimer({
               </span>
             )}
           </div>
-          <p className="text-xs sm:text-sm text-neutral-300 mt-1">
+          <p className="text-xs sm:text-sm text-neutral-300 mt-1.5">
             Verifica periodica uomo a terra per servizi notturni, statici o isolati con allerta automatica Telegram dopo 5 min di mancata risposta
           </p>
         </div>
