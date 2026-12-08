@@ -16,7 +16,9 @@ import ExecutiveAppointments, {
   ExecutiveAppointment,
 } from '../../components/ExecutiveAppointments'
 import StrategicDirectoryPanel from '../../components/StrategicDirectoryPanel'
-import ExecutiveHub from '../../components/ExecutiveHub'
+import GatekeepingPanel from '../../components/GatekeepingPanel'
+import OperationalSitesPanel from '../../components/OperationalSitesPanel'
+import VipPreferencesPanel from '../../components/VipPreferencesPanel'
 import OperationsControl from '../../components/OperationsControl'
 import SopChecklists from '../../components/SopChecklists'
 import BackupManager from '../../components/BackupManager'
@@ -792,9 +794,25 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* 9. GATEKEEPING, RUBRICA STRATEGICA & PREFERENZE VIP */}
+        {/* 9A. GATEKEEPING SEDI */}
         {canAccessExecutivePanels && (
-          <ExecutiveHub
+          <GatekeepingPanel
+            userEmail={user.email || ''}
+            onAuditUpdated={handleControlRoomSync}
+          />
+        )}
+
+        {/* 9B. REGISTRO SEDI & LUOGHI */}
+        {canAccessExecutivePanels && (
+          <OperationalSitesPanel
+            userEmail={user.email || ''}
+            onAuditUpdated={handleControlRoomSync}
+          />
+        )}
+
+        {/* 9C. PREFERENZE VIP */}
+        {canAccessExecutivePanels && (
+          <VipPreferencesPanel
             userEmail={user.email || ''}
             onAuditUpdated={handleControlRoomSync}
           />
