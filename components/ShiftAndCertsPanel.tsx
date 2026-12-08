@@ -503,14 +503,11 @@ export default function ShiftAndCertsPanel({
       >
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-400/50 text-xs font-bold uppercase">
-              Turni &amp; Personale
-            </span>
-            <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
-              Registro Cambio Turno &amp; Scadenziario Operatori
+            <h2 className="px-3 py-1 rounded-md bg-orange-500/20 text-orange-300 border border-orange-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
+              TURNI &amp; PERSONALE
             </h2>
           </div>
-          <p className="text-xs sm:text-sm text-neutral-300 mt-1">
+          <p className="text-xs sm:text-sm text-neutral-300 mt-1.5">
             Passaggio consegne tra operatore smontante e montante e controllo scadenze porto d&apos;armi, BLSD e passaporti
           </p>
         </div>
