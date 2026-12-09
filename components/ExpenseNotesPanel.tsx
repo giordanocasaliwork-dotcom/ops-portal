@@ -1,4 +1,4 @@
-'use client'
+ 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '../utils/supabase/client'
@@ -28,7 +28,7 @@ export default function ExpenseNotesPanel({
   const supabase = useMemo(() => createClient(), [])
   const expenseFormRef = useRef<HTMLFormElement | null>(null)
 
-  const [isPanelOpen, setIsPanelOpen] = useState(true)
+  const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [expenses, setExpenses] = useState<ExpenseLog[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -238,18 +238,25 @@ export default function ExpenseNotesPanel({
         }
       >
         <div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="px-3 py-1 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
               NOTA SPESE (&euro; {pendingExpensesTotal.toFixed(2)})
             </h2>
+            <button
+              type="button"
+              onClick={() => setIsPanelOpen(!isPanelOpen)}
+              className="min-h-[34px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-cyan-800/70 text-xs uppercase tracking-wider px-3 py-1 rounded-lg transition font-semibold"
+            >
+              {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
+            </button>
           </div>
           <p className="text-xs sm:text-sm text-neutral-300 mt-1.5">
             Rendicontazione spese operative, ricevute carburante, pedaggi, trasferte e stato rimborsi
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isPanelOpen && (
+        {isPanelOpen && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -264,16 +271,8 @@ export default function ExpenseNotesPanel({
             >
               {showExpenseForm ? 'Chiudi Modulo' : '+ Nuova Voce Spesa'}
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen(!isPanelOpen)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-cyan-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
-          >
-            {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {isPanelOpen && (
