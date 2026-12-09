@@ -1,4 +1,4 @@
-'use client'
+ 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '../utils/supabase/client'
@@ -42,7 +42,7 @@ export default function VipPreferencesPanel({
   const supabase = useMemo(() => createClient(), [])
   const prefFormRef = useRef<HTMLFormElement | null>(null)
 
-  const [isPanelOpen, setIsPanelOpen] = useState(true)
+  const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [preferences, setPreferences] = useState<VipPreference[]>([])
   const [sites, setSites] = useState<OperationalSiteOption[]>([])
   const [loading, setLoading] = useState(false)
@@ -233,18 +233,25 @@ export default function VipPreferencesPanel({
         }
       >
         <div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="px-3 py-1 rounded-md bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
               PREFERENZE VIP ({preferences.length})
             </h2>
+            <button
+              type="button"
+              onClick={() => setIsPanelOpen(!isPanelOpen)}
+              className="min-h-[34px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-fuchsia-800/70 text-xs uppercase tracking-wider px-3 py-1 rounded-lg transition font-semibold"
+            >
+              {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
+            </button>
           </div>
           <p className="text-xs sm:text-sm text-neutral-400 mt-1.5">
             Standard permanenti Direzione, protocolli viaggio, ospitalità, food &amp; allergie e presidi dedicati
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isPanelOpen && (
+        {isPanelOpen && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -259,16 +266,8 @@ export default function VipPreferencesPanel({
             >
               {showPrefForm ? 'Chiudi Modulo' : '+ Nuova Preferenza'}
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen(!isPanelOpen)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-fuchsia-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
-          >
-            {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {isPanelOpen && (
