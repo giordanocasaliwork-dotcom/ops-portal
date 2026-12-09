@@ -52,7 +52,7 @@ const RADIUS_KM = 50
 export default function TrafficMonitor(_props: TrafficMonitorProps) {
   const supabase = useMemo(() => createClient(), [])
 
-  const [isPanelOpen, setIsPanelOpen] = useState(true)
+  const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [center, setCenter] = useState<TrafficCenter>(DEFAULT_CENTER)
   const [sites, setSites] = useState<SiteOption[]>([])
   const [selectedSiteId, setSelectedSiteId] = useState<string>('')
@@ -289,69 +289,63 @@ export default function TrafficMonitor(_props: TrafficMonitorProps) {
   return (
     <div
       className={
-        'bg-neutral-900 border border-neutral-800 border-t-2 border-t-orange-500 rounded-xl p-4 sm:p-6 shadow-xl ' +
+        'bg-orange-950/20 border border-orange-800/70 border-t-2 border-t-orange-400 rounded-xl p-4 sm:p-6 shadow-xl ' +
         (isPanelOpen ? 'space-y-5' : '')
       }
     >
       <div
         className={
           'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ' +
-          (isPanelOpen ? 'border-b border-neutral-800 pb-4' : '')
+          (isPanelOpen ? 'border-b border-orange-900/60 pb-4' : '')
         }
       >
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded bg-orange-500/15 text-orange-300 border border-orange-500/40 text-xs font-bold uppercase">
-              Viabilità H24 • Raggio {RADIUS_KM} km
-            </span>
-            <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
-              Monitoraggio Traffico, Incidenti &amp; Chiusure Stradali
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="px-3 py-1 rounded-md bg-orange-500/20 text-orange-300 border border-orange-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
+              MONITORAGGIO TRAFFICO &amp; VIABILITÀ ({RADIUS_KM} KM)
             </h2>
+            <button
+              type="button"
+              onClick={() => setIsPanelOpen(!isPanelOpen)}
+              className="min-h-[34px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-orange-800/70 text-xs uppercase tracking-wider px-3 py-1 rounded-lg transition font-semibold"
+            >
+              {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
+            </button>
           </div>
-          <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-            Mappa live H24 e bollettino AI su richiesta entro {RADIUS_KM} km • Indipendente dall&apos;analisi missioni
+          <p className="text-xs sm:text-sm text-neutral-400 mt-1.5">
+            Mappa live H24, incidenti, chiusure stradali e bollettino AI su richiesta entro {RADIUS_KM} km • Indipendente dall&apos;analisi missioni
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isPanelOpen && (
-            <>
-              <button
-                type="button"
-                disabled={locatingGps}
-                onClick={() => acquireGpsLocation(false)}
-                className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-orange-300 border border-orange-700/80 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold disabled:opacity-50"
-              >
-                {locatingGps ? 'Rilevamento GPS...' : 'Aggancia GPS'}
-              </button>
+        {isPanelOpen && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={locatingGps}
+              onClick={() => acquireGpsLocation(false)}
+              className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-orange-300 border border-orange-700/80 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold disabled:opacity-50"
+            >
+              {locatingGps ? 'Rilevamento GPS...' : 'Aggancia GPS'}
+            </button>
 
-              <button
-                type="button"
-                disabled={analyzingTraffic}
-                onClick={handleAnalyzeLocalTraffic}
-                className="min-h-[38px] bg-orange-400 hover:bg-orange-300 text-neutral-950 font-bold text-xs uppercase tracking-wider px-4 py-2 rounded-lg transition disabled:opacity-50"
-              >
-                {analyzingTraffic ? 'Analisi in corso...' : `Analizza Viabilità ${RADIUS_KM} km`}
-              </button>
+            <button
+              type="button"
+              disabled={analyzingTraffic}
+              onClick={handleAnalyzeLocalTraffic}
+              className="min-h-[38px] bg-orange-400 hover:bg-orange-300 text-neutral-950 font-bold text-xs uppercase tracking-wider px-4 py-2 rounded-lg transition disabled:opacity-50"
+            >
+              {analyzingTraffic ? 'Analisi in corso...' : `Analizza Viabilità ${RADIUS_KM} km`}
+            </button>
 
-              <button
-                type="button"
-                onClick={handleCopyBulletin}
-                className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
-              >
-                {copiedBulletin ? 'Bollettino Copiato' : 'Copia Bollettino'}
-              </button>
-            </>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen(!isPanelOpen)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
-          >
-            {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={handleCopyBulletin}
+              className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-orange-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
+            >
+              {copiedBulletin ? 'Bollettino Copiato' : 'Copia Bollettino'}
+            </button>
+          </div>
+        )}
       </div>
 
       {isPanelOpen && (
@@ -363,7 +357,7 @@ export default function TrafficMonitor(_props: TrafficMonitorProps) {
           )}
 
           {/* BARRA CONTROLLO CENTRO GEOGRAFICO (50 KM) */}
-          <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-4 space-y-3">
+          <div className="bg-neutral-950 border border-orange-900/50 rounded-xl p-4 space-y-3">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -473,7 +467,7 @@ export default function TrafficMonitor(_props: TrafficMonitorProps) {
           </div>
 
           {/* BOLLETTINO TESTUALE VIABILITA' 50 KM SU RICHIESTA */}
-          <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-4 space-y-3.5">
+          <div className="bg-neutral-950 border border-orange-900/50 rounded-xl p-4 space-y-3.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs sm:text-sm uppercase font-bold text-white">
@@ -593,7 +587,7 @@ export default function TrafficMonitor(_props: TrafficMonitorProps) {
 
           {/* MAPPA TRAFFICO LIVE INTERATTIVA */}
           {showLiveMap && (
-            <div className="bg-neutral-950 border border-neutral-800 rounded-xl overflow-hidden">
+            <div className="bg-neutral-950 border border-orange-900/50 rounded-xl overflow-hidden">
               <div className="px-4 py-2.5 bg-neutral-900/90 border-b border-neutral-800 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="uppercase font-bold text-orange-300">
                   Mappa Traffico Live &amp; Segnalazioni Tempo Reale (Raggio ~{RADIUS_KM} km)
