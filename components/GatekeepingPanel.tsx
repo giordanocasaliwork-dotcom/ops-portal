@@ -1,4 +1,4 @@
-'use client'
+ 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '../utils/supabase/client'
@@ -118,7 +118,7 @@ export default function GatekeepingPanel({
   const supabase = useMemo(() => createClient(), [])
   const gkFormRef = useRef<HTMLFormElement | null>(null)
 
-  const [isPanelOpen, setIsPanelOpen] = useState(true)
+  const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [sites, setSites] = useState<OperationalSite[]>([])
   const [contacts, setContacts] = useState<ExecutiveContactOption[]>([])
   const [loading, setLoading] = useState(false)
@@ -310,7 +310,7 @@ export default function GatekeepingPanel({
       return 'bg-red-950/85 text-red-300 border-red-600'
     }
     if (level.includes('RISTRETTO') || level.includes('SCORTA')) {
-      return 'bg-orange-950/85 text-orange-300 border-orange-500'
+      return 'bg-amber-950/85 text-amber-300 border-amber-500'
     }
     if (level.includes('VIP') || level.includes('FAST TRACK')) {
       return 'bg-sky-950/85 text-sky-300 border-sky-600'
@@ -335,35 +335,32 @@ export default function GatekeepingPanel({
   return (
     <div
       className={
-        'bg-orange-950/20 border border-orange-800/70 border-t-2 border-t-orange-400 rounded-xl p-4 sm:p-6 shadow-xl ' +
+        'bg-amber-950/20 border border-amber-800/70 border-t-2 border-t-amber-400 rounded-xl p-4 sm:p-6 shadow-xl ' +
         (isPanelOpen ? 'space-y-5' : '')
       }
     >
       <div
         className={
           'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ' +
-          (isPanelOpen ? 'border-b border-orange-900/60 pb-4' : '')
+          (isPanelOpen ? 'border-b border-amber-900/60 pb-4' : '')
         }
       >
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="px-3 py-1 rounded-md bg-orange-500/20 text-orange-300 border border-orange-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="px-3 py-1 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
               GATEKEEPING SEDI ({configuredGkSitesCount}/{gatekeepingEligibleSites.length})
             </h2>
+            <button
+              type="button"
+              onClick={() => setIsPanelOpen(!isPanelOpen)}
+              className="min-h-[34px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-amber-800/70 text-xs uppercase tracking-wider px-3 py-1 rounded-lg transition font-semibold"
+            >
+              {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
+            </button>
           </div>
           <p className="text-xs sm:text-sm text-neutral-400 mt-1.5">
             Protocolli di accesso, accredito varchi, disposizioni reception e soggetti interdetti per ogni sede o hub
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen(!isPanelOpen)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-orange-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
-          >
-            {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
-          </button>
         </div>
       </div>
 
@@ -421,9 +418,9 @@ export default function GatekeepingPanel({
             </div>
           )}
 
-          <div className="p-3.5 bg-neutral-950 border border-orange-800/50 rounded-xl text-xs sm:text-sm text-neutral-300">
+          <div className="p-3.5 bg-neutral-950 border border-amber-800/50 rounded-xl text-xs sm:text-sm text-neutral-300">
             Il <strong>Gatekeeping per Luogo</strong> si applica esclusivamente a{' '}
-            <span className="text-orange-300 font-semibold">
+            <span className="text-amber-300 font-semibold">
               Sedi Lavorative, Residenze, Sedi Esterne / Trasferte, Hotel / Ristoranti, Aeroporti, Porti e Stazioni Ferroviarie
             </span>{' '}
             (esclusi presidi FFOO e DEA).
@@ -436,7 +433,7 @@ export default function GatekeepingPanel({
                 value={gkSearch}
                 onChange={(e) => setGkSearch(e.target.value)}
                 placeholder="Cerca sede, callsign, regole o contatto..."
-                className="bg-neutral-950 border border-orange-900/60 rounded-lg px-3.5 py-2 text-base sm:text-sm text-white w-full sm:w-64 focus:outline-none focus:border-orange-400"
+                className="bg-neutral-950 border border-amber-900/60 rounded-lg px-3.5 py-2 text-base sm:text-sm text-white w-full sm:w-64 focus:outline-none focus:border-amber-400"
               />
 
               {(['TUTTE', 'CONFIGURATE', 'DA CONFIGURARE'] as const).map((st) => (
@@ -448,7 +445,7 @@ export default function GatekeepingPanel({
                     'min-h-[36px] px-3 py-1.5 rounded-lg text-xs uppercase border transition ' +
                     (gkStatusFilter === st
                       ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
-                      : 'bg-neutral-950 text-neutral-300 border-orange-900/60 hover:border-orange-500/70')
+                      : 'bg-neutral-950 text-neutral-300 border-amber-900/60 hover:border-amber-500/70')
                   }
                 >
                   {st}
@@ -464,8 +461,8 @@ export default function GatekeepingPanel({
               className={
                 'min-h-[34px] px-3 py-1 rounded-lg text-xs uppercase border transition ' +
                 (gkCategoryFilter === 'TUTTE'
-                  ? 'bg-orange-400 text-neutral-950 border-orange-400 font-bold'
-                  : 'bg-neutral-950 text-neutral-300 border-orange-900/60 hover:border-orange-500/70')
+                  ? 'bg-amber-400 text-neutral-950 border-amber-400 font-bold'
+                  : 'bg-neutral-950 text-neutral-300 border-amber-900/60 hover:border-amber-500/70')
               }
             >
               Tutte le Sedi Idonee ({gatekeepingEligibleSites.length})
@@ -483,8 +480,8 @@ export default function GatekeepingPanel({
                   className={
                     'min-h-[34px] px-3 py-1 rounded-lg text-xs uppercase border transition ' +
                     (gkCategoryFilter === cat
-                      ? 'bg-orange-400 text-neutral-950 border-orange-400 font-bold'
-                      : 'bg-neutral-950 text-neutral-300 border-orange-900/60 hover:border-orange-500/70')
+                      ? 'bg-amber-400 text-neutral-950 border-amber-400 font-bold'
+                      : 'bg-neutral-950 text-neutral-300 border-amber-900/60 hover:border-amber-500/70')
                   }
                 >
                   {cat} ({count})
@@ -501,11 +498,11 @@ export default function GatekeepingPanel({
               <form
                 ref={gkFormRef}
                 onSubmit={handleSaveSiteGatekeeping}
-                className="p-4 sm:p-5 bg-neutral-950 border border-orange-400 rounded-xl space-y-4 text-sm"
+                className="p-4 sm:p-5 bg-neutral-950 border border-amber-400 rounded-xl space-y-4 text-sm"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="text-xs uppercase font-bold text-orange-400">
+                    <span className="text-xs uppercase font-bold text-amber-400">
                       Configurazione Gatekeeping per Luogo
                     </span>
                     <div className="text-base font-bold text-white mt-0.5">
@@ -571,7 +568,7 @@ export default function GatekeepingPanel({
                               (unwanted
                                 ? 'bg-red-950/35 border-red-700 text-red-100'
                                 : checked
-                                ? 'bg-orange-950/35 border-orange-500 text-white'
+                                ? 'bg-amber-950/35 border-amber-500 text-white'
                                 : 'bg-neutral-950 border-neutral-800 text-neutral-300 hover:border-neutral-700')
                             }
                           >
@@ -579,7 +576,7 @@ export default function GatekeepingPanel({
                               type="checkbox"
                               checked={checked}
                               onChange={() => toggleGkContactSelection(c.id)}
-                              className="mt-0.5 accent-orange-400 w-4 h-4 shrink-0"
+                              className="mt-0.5 accent-amber-400 w-4 h-4 shrink-0"
                             />
                             <div className="space-y-0.5">
                               <div className="font-bold text-white">{c.full_name}</div>
@@ -616,7 +613,7 @@ export default function GatekeepingPanel({
                   <button
                     type="submit"
                     disabled={loading}
-                    className="min-h-[40px] bg-orange-400 hover:bg-orange-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
+                    className="min-h-[40px] bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
                   >
                     {loading ? 'Salvataggio...' : 'Salva Gatekeeping Luogo'}
                   </button>
@@ -640,12 +637,12 @@ export default function GatekeepingPanel({
                     key={s.id}
                     className={
                       'bg-neutral-950 border rounded-xl p-4 flex flex-col justify-between gap-3 ' +
-                      (isConfigured ? 'border-orange-700/70' : 'border-neutral-800')
+                      (isConfigured ? 'border-amber-700/70' : 'border-neutral-800')
                     }
                   >
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-md bg-orange-400 text-neutral-950 font-mono text-xs font-bold uppercase">
+                        <span className="px-2.5 py-0.5 rounded-md bg-amber-400 text-neutral-950 font-mono text-xs font-bold uppercase">
                           {s.callsign}
                         </span>
                         <span
@@ -672,7 +669,7 @@ export default function GatekeepingPanel({
                           href={getSiteMapsHref(s)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs uppercase font-bold px-2 py-0.5 rounded bg-neutral-900 hover:bg-neutral-800 text-orange-300 border border-orange-700/70 transition"
+                          className="text-xs uppercase font-bold px-2 py-0.5 rounded bg-neutral-900 hover:bg-neutral-800 text-amber-300 border border-amber-700/70 transition"
                         >
                           Maps ↗
                         </a>
@@ -680,7 +677,7 @@ export default function GatekeepingPanel({
 
                       <div className="p-3 bg-neutral-900 border border-neutral-800 rounded-lg space-y-2 text-xs sm:text-sm">
                         <div>
-                          <div className="text-xs uppercase font-bold text-orange-400 mb-0.5">
+                          <div className="text-xs uppercase font-bold text-amber-400 mb-0.5">
                             Regole Accesso &amp; Filtro:
                           </div>
                           <div className="text-neutral-200 whitespace-pre-line">
@@ -715,7 +712,7 @@ export default function GatekeepingPanel({
                       <button
                         type="button"
                         onClick={() => openGkEditorForSite(s)}
-                        className="min-h-[36px] bg-orange-400 hover:bg-orange-300 text-neutral-950 font-bold text-xs uppercase px-4 py-1.5 rounded-lg transition"
+                        className="min-h-[36px] bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs uppercase px-4 py-1.5 rounded-lg transition"
                       >
                         {isConfigured ? 'Modifica Gatekeeping' : 'Configura Gatekeeping'}
                       </button>
@@ -725,7 +722,7 @@ export default function GatekeepingPanel({
               })}
             </div>
           ) : (
-            <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-orange-900/60 rounded-xl">
+            <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-amber-900/60 rounded-xl">
               Nessuna sede idonea trovata per il filtro selezionato.
             </div>
           )}
