@@ -108,7 +108,7 @@ export default function ShiftAndCertsPanel({
   const handoverFormRef = useRef<HTMLFormElement | null>(null)
   const certFormRef = useRef<HTMLFormElement | null>(null)
 
-  const [isPanelOpen, setIsPanelOpen] = useState(true)
+  const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<'handovers' | 'certifications'>('handovers')
 
   const [handovers, setHandovers] = useState<ShiftHandover[]>([])
@@ -502,65 +502,62 @@ export default function ShiftAndCertsPanel({
         }
       >
         <div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="px-3 py-1 rounded-md bg-orange-500/20 text-orange-300 border border-orange-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
               TURNI &amp; PERSONALE
             </h2>
+            <button
+              type="button"
+              onClick={() => setIsPanelOpen((prev) => !prev)}
+              className="min-h-[34px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-orange-800/70 text-xs uppercase tracking-wider px-3 py-1 rounded-lg transition font-semibold"
+            >
+              {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
+            </button>
           </div>
           <p className="text-xs sm:text-sm text-neutral-300 mt-1.5">
             Passaggio consegne tra operatore smontante e montante e controllo scadenze porto d&apos;armi, BLSD e passaporti
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isPanelOpen && (
-            <>
-              <button
-                type="button"
-                onClick={() => setActiveTab('handovers')}
-                className={
-                  'min-h-[38px] px-3.5 py-2 rounded-lg text-xs sm:text-sm uppercase tracking-wider font-bold border transition flex items-center gap-2 ' +
-                  (activeTab === 'handovers'
-                    ? 'bg-orange-400 text-neutral-950 border-orange-400'
-                    : 'bg-neutral-950 text-neutral-300 border-orange-900/60 hover:border-orange-500/70')
-                }
-              >
-                <span>Cambio Turno ({handovers.length})</span>
-                {pendingHandoversCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold animate-pulse">
-                    {pendingHandoversCount} DA RITIRARE
-                  </span>
-                )}
-              </button>
+        {isPanelOpen && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('handovers')}
+              className={
+                'min-h-[38px] px-3.5 py-2 rounded-lg text-xs sm:text-sm uppercase tracking-wider font-bold border transition flex items-center gap-2 ' +
+                (activeTab === 'handovers'
+                  ? 'bg-orange-400 text-neutral-950 border-orange-400'
+                  : 'bg-neutral-950 text-neutral-300 border-orange-900/60 hover:border-orange-500/70')
+              }
+            >
+              <span>Cambio Turno ({handovers.length})</span>
+              {pendingHandoversCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold animate-pulse">
+                  {pendingHandoversCount} DA RITIRARE
+                </span>
+              )}
+            </button>
 
-              <button
-                type="button"
-                onClick={() => setActiveTab('certifications')}
-                className={
-                  'min-h-[38px] px-3.5 py-2 rounded-lg text-xs sm:text-sm uppercase tracking-wider font-bold border transition flex items-center gap-2 ' +
-                  (activeTab === 'certifications'
-                    ? 'bg-orange-400 text-neutral-950 border-orange-400'
-                    : 'bg-neutral-950 text-neutral-300 border-orange-900/60 hover:border-orange-500/70')
-                }
-              >
-                <span>Scadenziario ({certifications.length})</span>
-                {criticalCertsCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold">
-                    {criticalCertsCount}
-                  </span>
-                )}
-              </button>
-            </>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen((prev) => !prev)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-orange-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
-          >
-            {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('certifications')}
+              className={
+                'min-h-[38px] px-3.5 py-2 rounded-lg text-xs sm:text-sm uppercase tracking-wider font-bold border transition flex items-center gap-2 ' +
+                (activeTab === 'certifications'
+                  ? 'bg-orange-400 text-neutral-950 border-orange-400'
+                  : 'bg-neutral-950 text-neutral-300 border-orange-900/60 hover:border-orange-500/70')
+              }
+            >
+              <span>Scadenziario ({certifications.length})</span>
+              {criticalCertsCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold">
+                  {criticalCertsCount}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
       </div>
 
       {isPanelOpen && (
