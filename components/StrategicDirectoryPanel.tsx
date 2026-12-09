@@ -1,4 +1,4 @@
-'use client'
+ 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '../utils/supabase/client'
@@ -76,7 +76,7 @@ export default function StrategicDirectoryPanel({
   const supabase = useMemo(() => createClient(), [])
   const contactFormRef = useRef<HTMLFormElement | null>(null)
 
-  const [isPanelOpen, setIsPanelOpen] = useState(true)
+  const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [contacts, setContacts] = useState<ExecutiveContact[]>([])
   const [sightings, setSightings] = useState<UnwantedContactSighting[]>([])
   const [sites, setSites] = useState<SiteOption[]>([])
@@ -471,10 +471,17 @@ export default function StrategicDirectoryPanel({
         }
       >
         <div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="px-3 py-1 rounded-md bg-rose-500/20 text-rose-300 border border-rose-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
               RUBRICA STRATEGICA &amp; WATCHLIST ({contacts.length})
             </h2>
+            <button
+              type="button"
+              onClick={() => setIsPanelOpen(!isPanelOpen)}
+              className="min-h-[34px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-rose-800/70 text-xs uppercase tracking-wider px-3 py-1 rounded-lg transition font-semibold"
+            >
+              {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
+            </button>
             {unwantedContacts.length > 0 && (
               <span className="px-2.5 py-1 rounded-md bg-red-600 text-white text-xs font-extrabold uppercase">
                 {unwantedContacts.length} NON GRADITI
@@ -486,47 +493,37 @@ export default function StrategicDirectoryPanel({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isPanelOpen && (
-            <>
-              <button
-                type="button"
-                onClick={() => {
+        {isPanelOpen && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                resetContactForm()
+                setContactTier('NON GRADITO / DIVIETO ACCESSO')
+                setContactCategory('Soggetto Non Gradito / Watchlist')
+                setShowContactForm(true)
+              }}
+              className="min-h-[38px] bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition"
+            >
+              + Segnala Non Gradito
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (showContactForm) {
                   resetContactForm()
-                  setContactTier('NON GRADITO / DIVIETO ACCESSO')
-                  setContactCategory('Soggetto Non Gradito / Watchlist')
+                } else {
+                  setEditingContactId(null)
                   setShowContactForm(true)
-                }}
-                className="min-h-[38px] bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg transition"
-              >
-                + Segnala Non Gradito
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (showContactForm) {
-                    resetContactForm()
-                  } else {
-                    setEditingContactId(null)
-                    setShowContactForm(true)
-                  }
-                }}
-                className="min-h-[38px] bg-rose-400 hover:bg-rose-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-1.5 rounded-lg transition"
-              >
-                {showContactForm ? 'Chiudi Modulo' : '+ Nuovo Contatto'}
-              </button>
-            </>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen(!isPanelOpen)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-rose-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
-          >
-            {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
-          </button>
-        </div>
+                }
+              }}
+              className="min-h-[38px] bg-rose-400 hover:bg-rose-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-1.5 rounded-lg transition"
+            >
+              {showContactForm ? 'Chiudi Modulo' : '+ Nuovo Contatto'}
+            </button>
+          </div>
+        )}
       </div>
 
       {isPanelOpen && (
