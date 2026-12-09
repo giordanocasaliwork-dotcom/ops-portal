@@ -1,4 +1,4 @@
-'use client'
+ 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '../utils/supabase/client'
@@ -127,7 +127,7 @@ export default function OperationalSitesPanel({
   const supabase = useMemo(() => createClient(), [])
   const siteFormRef = useRef<HTMLFormElement | null>(null)
 
-  const [isPanelOpen, setIsPanelOpen] = useState(true)
+  const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [sites, setSites] = useState<OperationalSite[]>([])
   const [contacts, setContacts] = useState<ExecutiveContactOption[]>([])
   const [loading, setLoading] = useState(false)
@@ -507,18 +507,25 @@ export default function OperationalSitesPanel({
         }
       >
         <div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="px-3 py-1 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
               REGISTRO SEDI &amp; LUOGHI ({sites.length})
             </h2>
+            <button
+              type="button"
+              onClick={() => setIsPanelOpen(!isPanelOpen)}
+              className="min-h-[34px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-indigo-800/70 text-xs uppercase tracking-wider px-3 py-1 rounded-lg transition font-semibold"
+            >
+              {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
+            </button>
           </div>
           <p className="text-xs sm:text-sm text-neutral-400 mt-1.5">
             Anagrafica callsign, sedi lavorative, residenze, presidi FFOO, DEA ospedalieri, hub e link diretti Maps
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isPanelOpen && (
+        {isPanelOpen && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -533,16 +540,8 @@ export default function OperationalSitesPanel({
             >
               {showSiteForm ? 'Chiudi Modulo' : '+ Nuova Sede / Luogo'}
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen(!isPanelOpen)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-indigo-800/70 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
-          >
-            {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {isPanelOpen && (
