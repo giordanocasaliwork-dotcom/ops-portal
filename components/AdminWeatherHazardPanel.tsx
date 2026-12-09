@@ -196,6 +196,7 @@ export default function AdminWeatherHazardPanel({
 }: AdminWeatherHazardPanelProps) {
   const supabase = useMemo(() => createClient(), [])
 
+  const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [coords, setCoords] = useState<CoordinatesState | null>(null)
   const [weather, setWeather] = useState<WeatherSnapshot | null>(null)
   const [quakes, setQuakes] = useState<QuakeEvent[]>([])
@@ -912,21 +913,35 @@ export default function AdminWeatherHazardPanel({
   if (!isAdmin) return null
 
   return (
-    <div className="bg-neutral-900 border border-neutral-800 border-t-2 border-t-sky-500 rounded-xl p-4 sm:p-6 shadow-xl space-y-5">
-      <div className="flex flex-col gap-3.5 border-b border-neutral-800 pb-4">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/40 text-xs font-bold uppercase shrink-0">
-              Solo Admin
-            </span>
-            <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
-              Meteo Locale, Tratte Missioni &amp; Early Warning Calamita
+    <div
+      className={
+        'bg-sky-950/20 border border-sky-800/70 border-t-2 border-t-sky-400 rounded-xl p-4 sm:p-6 shadow-xl ' +
+        (isPanelOpen ? 'space-y-5' : '')
+      }
+    >
+      <div
+        className={
+          'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ' +
+          (isPanelOpen ? 'border-b border-sky-900/60 pb-4' : '')
+        }
+      >
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="px-3 py-1 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
+              METEO LOCALE, TRATTE MISSIONI &amp; EARLY WARNING CALAMITA
             </h2>
+            <button
+              type="button"
+              onClick={() => setIsPanelOpen((prev) => !prev)}
+              className="min-h-[34px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-sky-800/70 text-xs uppercase tracking-wider px-3 py-1 rounded-lg transition font-semibold"
+            >
+              {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
+            </button>
             <span
               className={
                 'px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold shrink-0 ' +
                 (activeAlerts.length > 0
-                  ? 'bg-red-950 text-red-300 border-red-600'
+                  ? 'bg-red-950 text-red-300 border-red-600 animate-pulse'
                   : 'bg-emerald-950/70 text-emerald-300 border-emerald-700')
               }
             >
@@ -935,8 +950,21 @@ export default function AdminWeatherHazardPanel({
                 : 'Nessuna Criticita'}
             </span>
           </div>
+          <p className="text-xs sm:text-sm text-neutral-400 mt-1.5">
+            Posizione Admin:{' '}
+            <strong className="text-neutral-100">
+              {coords
+                ? `${coords.label} (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
+                : 'In attesa di GPS...'}
+            </strong>
+            {' • '}Missioni attive monitorate:{' '}
+            <strong className="text-sky-300">{activeMissions.length}</strong>
+            {lastCheckTime ? ` • Ultimo check: ${lastCheckTime}` : ''}
+          </p>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+        {isPanelOpen && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               disabled={loadingGps}
@@ -950,7 +978,7 @@ export default function AdminWeatherHazardPanel({
               type="button"
               disabled={checkingFeed}
               onClick={() => refreshEnvironmentalData(coordsRef.current, true)}
-              className="min-h-[38px] shrink-0 bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-semibold uppercase px-3.5 py-1.5 rounded-lg transition disabled:opacity-50"
+              className="min-h-[38px] shrink-0 bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-sky-800/70 text-xs font-semibold uppercase px-3.5 py-1.5 rounded-lg transition disabled:opacity-50"
             >
               {checkingFeed ? 'Controllo...' : 'Aggiorna Meteo/Sisma'}
             </button>
@@ -963,194 +991,186 @@ export default function AdminWeatherHazardPanel({
               Test Alert Telegram
             </button>
           </div>
-        </div>
-
-        <p className="text-xs sm:text-sm text-neutral-400">
-          Posizione Admin:{' '}
-          <strong className="text-neutral-100">
-            {coords
-              ? `${coords.label} (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
-              : 'In attesa di GPS...'}
-          </strong>
-          {' • '}Missioni attive monitorate:{' '}
-          <strong className="text-sky-300">{activeMissions.length}</strong>
-          {lastCheckTime ? ` • Ultimo check: ${lastCheckTime}` : ''}
-        </p>
+        )}
       </div>
 
-      {statusBanner && (
-        <div className="p-3.5 bg-emerald-950/70 border border-emerald-700 text-emerald-200 text-sm rounded-xl">
-          {statusBanner}
-        </div>
-      )}
-
-      {feedNotice && (
-        <div className="p-3.5 bg-amber-950/50 border border-amber-700/80 text-amber-200 text-sm rounded-xl">
-          {feedNotice}
-        </div>
-      )}
-
-      {panelError && (
-        <div className="p-3.5 bg-red-950/60 border border-red-800 text-red-200 text-sm rounded-xl">
-          {panelError}
-        </div>
-      )}
-
-      {activeAlerts.length > 0 && (
-        <div className="space-y-2.5">
-          {activeAlerts.map((alert) => (
-            <div
-              key={alert.key}
-              className={
-                'p-4 rounded-xl border text-sm space-y-1.5 ' +
-                (alert.severity === 'CRITICAL'
-                  ? 'bg-red-950/80 border-red-600 text-red-200'
-                  : 'bg-amber-950/70 border-amber-600 text-amber-200')
-              }
-            >
-              <div className="font-bold uppercase">
-                [{alert.severity}] {alert.category} — {alert.title}
-              </div>
-              <div className="text-neutral-100 leading-relaxed">{alert.details}</div>
+      {isPanelOpen && (
+        <>
+          {statusBanner && (
+            <div className="p-3.5 bg-emerald-950/70 border border-emerald-700 text-emerald-200 text-sm rounded-xl">
+              {statusBanner}
             </div>
-          ))}
-        </div>
-      )}
+          )}
 
-      {weather ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3.5">
-            <div className="text-xs uppercase text-neutral-400 font-semibold">Condizioni (Tu)</div>
-            <div className="text-white text-sm sm:text-base font-bold mt-1">
-              {getWeatherDescription(weather.weatherCode)}
+          {feedNotice && (
+            <div className="p-3.5 bg-amber-950/50 border border-amber-700/80 text-amber-200 text-sm rounded-xl">
+              {feedNotice}
             </div>
-          </div>
+          )}
 
-          <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3.5">
-            <div className="text-xs uppercase text-neutral-400 font-semibold">Temperatura</div>
-            <div className="text-white font-bold font-mono text-base mt-1">
-              {weather.temperature}°C{' '}
-              <span className="text-xs font-sans font-normal text-neutral-400 block sm:inline">
-                (perc. {weather.apparentTemperature}°C)
-              </span>
+          {panelError && (
+            <div className="p-3.5 bg-red-950/60 border border-red-800 text-red-200 text-sm rounded-xl">
+              {panelError}
             </div>
-          </div>
+          )}
 
-          <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3.5">
-            <div className="text-xs uppercase text-neutral-400 font-semibold">Pioggia / 12h</div>
-            <div className="text-white font-semibold font-mono text-sm sm:text-base mt-1">
-              {weather.rainNow} mm/h •{' '}
-              <span className="text-sky-300 font-bold">{weather.sumRain12h.toFixed(1)} mm</span>
-            </div>
-          </div>
-
-          <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3.5">
-            <div className="text-xs uppercase text-neutral-400 font-semibold">Neve / 12h</div>
-            <div className="text-white font-semibold font-mono text-sm sm:text-base mt-1">
-              {weather.snowfallNow} cm/h •{' '}
-              <span className="text-sky-200 font-bold">{weather.sumSnow12h.toFixed(1)} cm</span>
-            </div>
-          </div>
-
-          <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3.5">
-            <div className="text-xs uppercase text-neutral-400 font-semibold">Raffiche Vento</div>
-            <div className="text-white font-semibold font-mono text-sm sm:text-base mt-1">
-              {weather.windGustsNow} km/h{' '}
-              <span className="text-xs font-sans font-normal text-neutral-400 block sm:inline">
-                (max {weather.maxGusts12h})
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-neutral-950 border border-neutral-800 rounded-xl p-3.5">
-            <div className="text-xs uppercase text-neutral-400 font-semibold">
-              Sismica (100 km / 24h)
-            </div>
-            <div className="text-white font-semibold text-sm sm:text-base mt-1">
-              {quakeFeedStatus === 'unavailable'
-                ? 'Feed USGS in attesa'
-                : quakes.length > 0
-                ? `M${quakes[0].magnitude.toFixed(1)} (${quakes[0].distanceKm.toFixed(0)} km)`
-                : 'Nessun evento ≥ M3.0'}
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="text-sm text-neutral-400 py-1">
-          Clicca &quot;Aggiorna GPS&quot; per attivare il monitoraggio locale sulla tua posizione.
-        </div>
-      )}
-
-      {missionSummaries.length > 0 && (
-        <div className="border-t border-neutral-800 pt-4 space-y-3">
-          <div className="text-xs sm:text-sm uppercase tracking-wider font-bold text-sky-400">
-            Monitoraggio Meteo &amp; Sismica — Tratte Missioni Pianificate / In Corso
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-sm">
-            {missionSummaries.map(({ mission, pickupReport, dropoffReport, alerts }) => {
-              const hasAlert = alerts.length > 0
-              const renderEndpointLine = (
-                roleLabel: string,
-                rawPoint: string,
-                rep: EndpointEnvReport | null
-              ) => {
-                if (!rep) {
-                  return (
-                    <div className="text-neutral-400 text-xs sm:text-sm">
-                      <span className="text-neutral-300 font-semibold">{roleLabel}:</span>{' '}
-                      {rawPoint} (coordinate non risolte)
-                    </div>
-                  )
-                }
-                const maxQ =
-                  rep.quakes.length > 0
-                    ? ` | Sisma M${Math.max(...rep.quakes.map((q) => q.magnitude)).toFixed(1)}`
-                    : ''
-                return (
-                  <div className="text-neutral-200 text-xs sm:text-sm leading-relaxed">
-                    <span className="text-neutral-400 font-semibold">{roleLabel}:</span>{' '}
-                    <span className="text-white font-medium">{rawPoint}</span>{' '}
-                    <span className="text-neutral-300">
-                      ({rep.weather.temperature}°C, {getWeatherDescription(rep.weather.weatherCode)}
-                      , pioggia 12h: {rep.weather.sumRain12h.toFixed(1)}mm, raffiche:{' '}
-                      {rep.weather.windGustsNow}km/h{maxQ})
-                    </span>
-                  </div>
-                )
-              }
-
-              return (
+          {activeAlerts.length > 0 && (
+            <div className="space-y-2.5">
+              {activeAlerts.map((alert) => (
                 <div
-                  key={mission.id}
+                  key={alert.key}
                   className={
-                    'bg-neutral-950 border rounded-xl p-4 space-y-2 ' +
-                    (hasAlert ? 'border-red-600/90' : 'border-neutral-800')
+                    'p-4 rounded-xl border text-sm space-y-1.5 ' +
+                    (alert.severity === 'CRITICAL'
+                      ? 'bg-red-950/80 border-red-600 text-red-200'
+                      : 'bg-amber-950/70 border-amber-600 text-amber-200')
                   }
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-base font-bold text-white uppercase">
-                      {mission.client_vip}
-                    </span>
-                    <span
+                  <div className="font-bold uppercase">
+                    [{alert.severity}] {alert.category} — {alert.title}
+                  </div>
+                  <div className="text-neutral-100 leading-relaxed">{alert.details}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {weather ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="bg-neutral-950 border border-sky-900/50 rounded-xl p-3.5">
+                <div className="text-xs uppercase text-neutral-400 font-semibold">Condizioni (Tu)</div>
+                <div className="text-white text-sm sm:text-base font-bold mt-1">
+                  {getWeatherDescription(weather.weatherCode)}
+                </div>
+              </div>
+
+              <div className="bg-neutral-950 border border-sky-900/50 rounded-xl p-3.5">
+                <div className="text-xs uppercase text-neutral-400 font-semibold">Temperatura</div>
+                <div className="text-white font-bold font-mono text-base mt-1">
+                  {weather.temperature}°C{' '}
+                  <span className="text-xs font-sans font-normal text-neutral-400 block sm:inline">
+                    (perc. {weather.apparentTemperature}°C)
+                  </span>
+                </div>
+              </div>
+
+              <div className="bg-neutral-950 border border-sky-900/50 rounded-xl p-3.5">
+                <div className="text-xs uppercase text-neutral-400 font-semibold">Pioggia / 12h</div>
+                <div className="text-white font-semibold font-mono text-sm sm:text-base mt-1">
+                  {weather.rainNow} mm/h •{' '}
+                  <span className="text-sky-300 font-bold">{weather.sumRain12h.toFixed(1)} mm</span>
+                </div>
+              </div>
+
+              <div className="bg-neutral-950 border border-sky-900/50 rounded-xl p-3.5">
+                <div className="text-xs uppercase text-neutral-400 font-semibold">Neve / 12h</div>
+                <div className="text-white font-semibold font-mono text-sm sm:text-base mt-1">
+                  {weather.snowfallNow} cm/h •{' '}
+                  <span className="text-sky-200 font-bold">{weather.sumSnow12h.toFixed(1)} cm</span>
+                </div>
+              </div>
+
+              <div className="bg-neutral-950 border border-sky-900/50 rounded-xl p-3.5">
+                <div className="text-xs uppercase text-neutral-400 font-semibold">Raffiche Vento</div>
+                <div className="text-white font-semibold font-mono text-sm sm:text-base mt-1">
+                  {weather.windGustsNow} km/h{' '}
+                  <span className="text-xs font-sans font-normal text-neutral-400 block sm:inline">
+                    (max {weather.maxGusts12h})
+                  </span>
+                </div>
+              </div>
+
+              <div className="bg-neutral-950 border border-sky-900/50 rounded-xl p-3.5">
+                <div className="text-xs uppercase text-neutral-400 font-semibold">
+                  Sismica (100 km / 24h)
+                </div>
+                <div className="text-white font-semibold text-sm sm:text-base mt-1">
+                  {quakeFeedStatus === 'unavailable'
+                    ? 'Feed USGS in attesa'
+                    : quakes.length > 0
+                    ? `M${quakes[0].magnitude.toFixed(1)} (${quakes[0].distanceKm.toFixed(0)} km)`
+                    : 'Nessun evento ≥ M3.0'}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="text-sm text-neutral-400 py-1">
+              Clicca &quot;Aggiorna GPS&quot; per attivare il monitoraggio locale sulla tua posizione.
+            </div>
+          )}
+
+          {missionSummaries.length > 0 && (
+            <div className="border-t border-sky-900/60 pt-4 space-y-3">
+              <div className="text-xs sm:text-sm uppercase tracking-wider font-bold text-sky-400">
+                Monitoraggio Meteo &amp; Sismica — Tratte Missioni Pianificate / In Corso
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-sm">
+                {missionSummaries.map(({ mission, pickupReport, dropoffReport, alerts }) => {
+                  const hasAlert = alerts.length > 0
+                  const renderEndpointLine = (
+                    roleLabel: string,
+                    rawPoint: string,
+                    rep: EndpointEnvReport | null
+                  ) => {
+                    if (!rep) {
+                      return (
+                        <div className="text-neutral-400 text-xs sm:text-sm">
+                          <span className="text-neutral-300 font-semibold">{roleLabel}:</span>{' '}
+                          {rawPoint} (coordinate non risolte)
+                        </div>
+                      )
+                    }
+                    const maxQ =
+                      rep.quakes.length > 0
+                        ? ` | Sisma M${Math.max(...rep.quakes.map((q) => q.magnitude)).toFixed(1)}`
+                        : ''
+                    return (
+                      <div className="text-neutral-200 text-xs sm:text-sm leading-relaxed">
+                        <span className="text-neutral-400 font-semibold">{roleLabel}:</span>{' '}
+                        <span className="text-white font-medium">{rawPoint}</span>{' '}
+                        <span className="text-neutral-300">
+                          ({rep.weather.temperature}°C, {getWeatherDescription(rep.weather.weatherCode)}
+                          , pioggia 12h: {rep.weather.sumRain12h.toFixed(1)}mm, raffiche:{' '}
+                          {rep.weather.windGustsNow}km/h{maxQ})
+                        </span>
+                      </div>
+                    )
+                  }
+
+                  return (
+                    <div
+                      key={mission.id}
                       className={
-                        'px-2.5 py-0.5 rounded-md text-xs font-bold uppercase border ' +
-                        (hasAlert
-                          ? 'bg-red-950 text-red-300 border-red-600'
-                          : 'bg-emerald-950/60 text-emerald-300 border-emerald-800')
+                        'bg-neutral-950 border rounded-xl p-4 space-y-2 ' +
+                        (hasAlert ? 'border-red-600/90' : 'border-sky-900/50')
                       }
                     >
-                      {hasAlert ? `${alerts.length} Allerte Tratta` : 'Tratta Regolare'}
-                    </span>
-                  </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-base font-bold text-white uppercase">
+                          {mission.client_vip}
+                        </span>
+                        <span
+                          className={
+                            'px-2.5 py-0.5 rounded-md text-xs font-bold uppercase border ' +
+                            (hasAlert
+                              ? 'bg-red-950 text-red-300 border-red-600'
+                              : 'bg-emerald-950/60 text-emerald-300 border-emerald-800')
+                          }
+                        >
+                          {hasAlert ? `${alerts.length} Allerte Tratta` : 'Tratta Regolare'}
+                        </span>
+                      </div>
 
-                  {renderEndpointLine('Partenza', mission.pickup_point, pickupReport)}
-                  {renderEndpointLine('Arrivo', mission.dropoff_point, dropoffReport)}
-                </div>
-              )
-            })}
-          </div>
-        </div>
+                      {renderEndpointLine('Partenza', mission.pickup_point, pickupReport)}
+                      {renderEndpointLine('Arrivo', mission.dropoff_point, dropoffReport)}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   )
