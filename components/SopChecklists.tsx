@@ -57,7 +57,7 @@ export default function SopChecklists({
   const supabase = useMemo(() => createClient(), [])
   const formRef = useRef<HTMLFormElement | null>(null)
 
-  const [isPanelOpen, setIsPanelOpen] = useState(true)
+  const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [sops, setSops] = useState<SopChecklist[]>([])
   const [categoryFilter, setCategoryFilter] = useState<string>('TUTTE')
   const [searchQuery, setSearchQuery] = useState('')
@@ -383,32 +383,36 @@ export default function SopChecklists({
   return (
     <div
       className={
-        'bg-neutral-900 border border-neutral-800 border-t-2 border-t-teal-500 rounded-xl p-4 sm:p-6 shadow-xl ' +
+        'bg-yellow-950/20 border border-yellow-800/70 border-t-2 border-t-yellow-400 rounded-xl p-4 sm:p-6 shadow-xl ' +
         (isPanelOpen ? 'space-y-5' : '')
       }
     >
       <div
         className={
           'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ' +
-          (isPanelOpen ? 'border-b border-neutral-800 pb-4' : '')
+          (isPanelOpen ? 'border-b border-yellow-900/60 pb-4' : '')
         }
       >
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded bg-teal-500/15 text-teal-300 border border-teal-500/40 text-xs font-bold uppercase">
-              Protocolli
-            </span>
-            <h2 className="text-base sm:text-lg font-bold uppercase tracking-wide text-white">
-              Archivio SOP &amp; Checklist Operative ({sops.length})
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="px-3 py-1 rounded-md bg-yellow-500/20 text-yellow-300 border border-yellow-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
+              ARCHIVIO SOP &amp; CHECKLIST OPERATIVE ({sops.length})
             </h2>
+            <button
+              type="button"
+              onClick={() => setIsPanelOpen(!isPanelOpen)}
+              className="min-h-[34px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-yellow-800/70 text-xs uppercase tracking-wider px-3 py-1 rounded-lg transition font-semibold"
+            >
+              {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
+            </button>
           </div>
-          <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+          <p className="text-xs sm:text-sm text-neutral-400 mt-1.5">
             Procedure standardizzate per sopralluoghi sedi, residenze, dotazioni emergenza e accoglienza VIP
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isPanelOpen && isAdmin && (
+        {isPanelOpen && isAdmin && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -419,20 +423,12 @@ export default function SopChecklists({
                   setShowForm(true)
                 }
               }}
-              className="min-h-[38px] bg-teal-400 hover:bg-teal-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition"
+              className="min-h-[38px] bg-yellow-400 hover:bg-yellow-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider px-4 py-1.5 rounded-lg transition"
             >
               {showForm ? 'Chiudi Modulo' : '+ Nuova SOP'}
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen(!isPanelOpen)}
-            className="min-h-[38px] bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs uppercase tracking-wider px-3.5 py-2 rounded-lg transition font-semibold"
-          >
-            {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {isPanelOpen && (
@@ -450,7 +446,7 @@ export default function SopChecklists({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cerca SOP, sede, dotazione..."
-                className="bg-neutral-950 border border-neutral-700 rounded-lg px-3.5 py-2 text-base sm:text-sm text-white w-full sm:w-64 focus:outline-none focus:border-teal-400"
+                className="bg-neutral-950 border border-yellow-900/60 rounded-lg px-3.5 py-2 text-base sm:text-sm text-white w-full sm:w-64 focus:outline-none focus:border-yellow-400"
               />
 
               <button
@@ -460,7 +456,7 @@ export default function SopChecklists({
                   'min-h-[36px] px-3 py-1.5 rounded-lg text-xs uppercase border transition ' +
                   (categoryFilter === 'TUTTE'
                     ? 'bg-neutral-100 text-neutral-950 border-neutral-100 font-bold'
-                    : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                    : 'bg-neutral-950 text-neutral-300 border-yellow-900/60 hover:border-yellow-500/70')
                 }
               >
                 Tutte ({sops.length})
@@ -474,8 +470,8 @@ export default function SopChecklists({
                   className={
                     'min-h-[36px] px-3 py-1.5 rounded-lg text-xs uppercase border transition ' +
                     (categoryFilter === cat
-                      ? 'bg-teal-400 text-neutral-950 border-teal-400 font-bold'
-                      : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-600')
+                      ? 'bg-yellow-400 text-neutral-950 border-yellow-400 font-bold'
+                      : 'bg-neutral-950 text-neutral-300 border-yellow-900/60 hover:border-yellow-500/70')
                   }
                 >
                   {cat}
@@ -488,10 +484,10 @@ export default function SopChecklists({
             <form
               ref={formRef}
               onSubmit={handleSaveSop}
-              className="p-4 sm:p-5 bg-neutral-950 border border-teal-500/50 rounded-xl space-y-4 text-sm"
+              className="p-4 sm:p-5 bg-neutral-950 border border-yellow-500/50 rounded-xl space-y-4 text-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-sm uppercase tracking-wider text-teal-400 font-bold">
+                <div className="text-sm uppercase tracking-wider text-yellow-300 font-bold">
                   {editingId
                     ? 'Modifica Procedura SOP & Checklist'
                     : 'Nuova Procedura SOP & Checklist Operativa'}
@@ -576,7 +572,7 @@ export default function SopChecklists({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="min-h-[40px] bg-teal-400 hover:bg-teal-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
+                  className="min-h-[40px] bg-yellow-400 hover:bg-yellow-300 text-neutral-950 font-bold text-xs sm:text-sm uppercase px-5 py-2 rounded-lg transition disabled:opacity-50"
                 >
                   {loading
                     ? 'Salvataggio...'
@@ -601,7 +597,7 @@ export default function SopChecklists({
                 return (
                   <div
                     key={sop.id}
-                    className="bg-neutral-950 border border-neutral-800 border-l-4 border-l-teal-500 rounded-xl p-4 sm:p-5 space-y-3.5"
+                    className="bg-neutral-950 border border-yellow-900/50 border-l-4 border-l-yellow-400 rounded-xl p-4 sm:p-5 space-y-3.5"
                   >
                     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
                       <div className="space-y-1.5">
@@ -613,7 +609,7 @@ export default function SopChecklists({
                           >
                             {sop.category}
                           </span>
-                          <span className="px-2.5 py-0.5 rounded-md bg-neutral-900 border border-neutral-700 font-mono text-xs text-teal-300 font-semibold">
+                          <span className="px-2.5 py-0.5 rounded-md bg-neutral-900 border border-neutral-700 font-mono text-xs text-yellow-300 font-semibold">
                             {completedCount}/{totalCount} verificati ({progressPct}%)
                           </span>
                         </div>
@@ -636,8 +632,8 @@ export default function SopChecklists({
                           className={
                             'min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
                             (isExpanded
-                              ? 'bg-teal-400 text-neutral-950 border-teal-400'
-                              : 'bg-neutral-900 hover:bg-neutral-800 text-teal-300 border-teal-700/80')
+                              ? 'bg-yellow-400 text-neutral-950 border-yellow-400'
+                              : 'bg-neutral-900 hover:bg-neutral-800 text-yellow-300 border-yellow-700/80')
                           }
                         >
                           {isExpanded ? 'Chiudi Checklist' : 'Apri Checklist'}
@@ -693,7 +689,7 @@ export default function SopChecklists({
 
                     <div className="w-full h-1.5 bg-neutral-900 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-teal-400 transition-all duration-300"
+                        className="h-full bg-yellow-400 transition-all duration-300"
                         style={{ width: `${progressPct}%` }}
                       />
                     </div>
@@ -706,7 +702,7 @@ export default function SopChecklists({
                             className={
                               'flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition select-none ' +
                               (step.done
-                                ? 'bg-teal-950/25 border-teal-800/70 text-neutral-400 line-through'
+                                ? 'bg-yellow-950/25 border-yellow-800/70 text-neutral-400 line-through'
                                 : 'bg-neutral-900 border-neutral-800 hover:border-neutral-700 text-neutral-100')
                             }
                           >
@@ -714,10 +710,10 @@ export default function SopChecklists({
                               type="checkbox"
                               checked={step.done}
                               onChange={() => handleToggleStep(sop, idx)}
-                              className="mt-0.5 accent-teal-400 w-4 h-4 shrink-0"
+                              className="mt-0.5 accent-yellow-400 w-4 h-4 shrink-0"
                             />
                             <span className="text-sm leading-relaxed">
-                              <strong className="font-mono text-xs text-teal-400 mr-2">
+                              <strong className="font-mono text-xs text-yellow-400 mr-2">
                                 {String(idx + 1).padStart(2, '0')}.
                               </strong>
                               {step.text}
@@ -731,7 +727,7 @@ export default function SopChecklists({
               })}
             </div>
           ) : (
-            <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-neutral-800 rounded-xl">
+            <div className="py-8 text-center text-sm text-neutral-400 border border-dashed border-yellow-900/60 rounded-xl">
               Nessuna procedura SOP trovata per il filtro selezionato.
             </div>
           )}
