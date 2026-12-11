@@ -105,13 +105,24 @@ export default function LoginPage() {
     <div className="min-h-screen bg-neutral-950 text-neutral-100 flex flex-col justify-center items-center p-4 sm:p-6 font-sans antialiased">
       <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 border-t-2 border-t-amber-500 rounded-xl p-5 sm:p-8 shadow-2xl">
         <div className="mb-6 text-center space-y-2">
+          <img
+            src="/praesidium-logo.png"
+            alt="PRAESIDIUM"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none'
+            }}
+            className="w-20 h-20 sm:w-24 sm:h-24 mx-auto rounded-full object-cover border border-amber-500/60 shadow-xl mb-3"
+          />
           <span className="inline-block px-2.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 text-xs font-bold uppercase tracking-wider">
             Area Riservata
           </span>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-wide uppercase text-white">
-            Ops Portal
+          <h1 className="text-xl sm:text-2xl font-bold tracking-widest uppercase text-amber-400">
+            PRAESIDIUM
           </h1>
-          <p className="text-xs sm:text-sm text-neutral-400">
+          <p className="text-xs font-semibold uppercase tracking-widest text-neutral-300">
+            Observatio &bull; Defensio &bull; Ligio
+          </p>
+          <p className="text-xs text-neutral-400">
             Secure Restricted Access &bull; GDPR Compliant
           </p>
         </div>
