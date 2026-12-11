@@ -1,4 +1,4 @@
-'use client'
+ 'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -419,7 +419,7 @@ export default function CountriesIntelligencePage() {
 
   function buildCountryText(c: CountryProfile): string {
     return [
-      `COUNTRY INTELLIGENCE & TRAVEL RISK — ${c.country_name.toUpperCase()} ${
+      `PRAESIDIUM — COUNTRY INTELLIGENCE & TRAVEL RISK — ${c.country_name.toUpperCase()} ${
         c.country_code ? `(${c.country_code})` : ''
       }`,
       `Area: ${c.region} | Livello Rischio: ${c.threat_level}`,
@@ -472,7 +472,7 @@ export default function CountriesIntelligencePage() {
       <html lang="it">
       <head>
         <meta charset="utf-8" />
-        <title>Country Profile - ${esc(c.country_name)}</title>
+        <title>PRAESIDIUM • Country Profile - ${esc(c.country_name)}</title>
         <style>
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111; background: #fff; padding: 36px; line-height: 1.45; font-size: 13px; }
           .head { border-bottom: 2px solid #111; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
@@ -489,7 +489,7 @@ export default function CountriesIntelligencePage() {
       <body>
         <div class="head">
           <div>
-            <div class="tag">OPS PORTAL • COUNTRY INTELLIGENCE &amp; TRAVEL RISK</div>
+            <div class="tag">PRAESIDIUM &bull; COUNTRY INTELLIGENCE &amp; TRAVEL RISK</div>
             <h1>${esc(c.country_name)} ${c.country_code ? `(${esc(c.country_code)})` : ''}</h1>
           </div>
           <div style="text-align:right;">
@@ -548,7 +548,7 @@ export default function CountriesIntelligencePage() {
             : ''
         }
 
-        <div class="footer">Generato da Ops Portal il ${new Date().toLocaleString('it-IT')}</div>
+        <div class="footer">Generato da PRAESIDIUM il ${new Date().toLocaleString('it-IT')}</div>
         <script>window.onload = function() { window.print(); };</script>
       </body>
       </html>
@@ -566,7 +566,7 @@ export default function CountriesIntelligencePage() {
   if (loadingAuth) {
     return (
       <div className="min-h-screen bg-neutral-950 text-neutral-300 p-6 font-sans text-sm">
-        Verifica clearance e caricamento Country Intelligence...
+        PRAESIDIUM — Verifica clearance e caricamento Country Intelligence...
       </div>
     )
   }
@@ -577,21 +577,35 @@ export default function CountriesIntelligencePage() {
         {/* Header Pagina */}
         <div className="bg-neutral-900 border border-neutral-800 border-t-2 border-t-amber-500 rounded-xl p-4 sm:p-6 shadow-xl">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <div className="flex flex-wrap items-center gap-2 mb-1">
-                <span className="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold uppercase">
-                  Travel Risk Intelligence
-                </span>
-                <span className="text-xs text-neutral-400">
-                  Operatori &amp; Comando • Aggiornamento AI On-Demand
-                </span>
+            <div className="flex items-center gap-3.5">
+              <img
+                src="/praesidium-logo.png"
+                alt="PRAESIDIUM"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none'
+                }}
+                className="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover border border-amber-500/60 shadow-lg shrink-0"
+              />
+              <div>
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <span className="text-xs font-bold uppercase tracking-widest text-amber-400">
+                    PRAESIDIUM
+                  </span>
+                  <span className="text-neutral-600">&bull;</span>
+                  <span className="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold uppercase">
+                    Travel Risk Intelligence
+                  </span>
+                  <span className="text-xs text-neutral-400">
+                    Operatori &amp; Comando • Aggiornamento AI On-Demand
+                  </span>
+                </div>
+                <h1 className="text-lg sm:text-2xl font-bold tracking-wide uppercase text-white">
+                  Schede Paesi &amp; Dossier Operativi Esteri
+                </h1>
+                <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+                  Normativa difesa personale/armi, situazione socio-politica, frontiere, sanità, diplomatica e OpSec per destinazione
+                </p>
               </div>
-              <h1 className="text-lg sm:text-2xl font-bold tracking-wide uppercase text-white">
-                Schede Paesi &amp; Dossier Operativi Esteri
-              </h1>
-              <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-                Normativa difesa personale/armi, situazione socio-politica, frontiere, sanità, diplomatica e OpSec per destinazione
-              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
