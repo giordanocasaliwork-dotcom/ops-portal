@@ -303,7 +303,7 @@ export default function DashboardPage() {
   if (loading || !user) {
     return (
       <div className="min-h-screen bg-neutral-950 text-neutral-300 p-6 font-sans text-sm">
-        Verifica clearance e caricamento area operativa...
+        PRAESIDIUM — Verifica clearance e caricamento area operativa...
       </div>
     )
   }
@@ -424,15 +424,30 @@ export default function DashboardPage() {
         {/* INTESTAZIONE PRINCIPALE & KPI */}
         <div className="bg-neutral-900 border border-neutral-800 border-t-2 border-t-amber-500 rounded-xl p-4 sm:p-6 shadow-xl">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-800 pb-4">
-            <div>
-              <h1 className="text-lg sm:text-2xl font-bold tracking-wide uppercase text-white">
-                {isExecutive ? 'Ops Portal • Area Riservata Direzione' : 'Ops Portal • Dashboard'}
-              </h1>
-              <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-                {isExecutive
-                  ? 'Agenda Appuntamenti, Rubrica Strategica & Deleghe • Connessione Sicura'
-                  : 'Control Room Operativa • Connessione Sicura'}
-              </p>
+            <div className="flex items-center gap-3.5">
+              <img
+                src="/praesidium-logo.png"
+                alt="PRAESIDIUM"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none'
+                }}
+                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover border border-amber-500/60 shadow-lg shrink-0"
+              />
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-lg sm:text-2xl font-bold tracking-widest uppercase text-amber-400">
+                    PRAESIDIUM
+                  </h1>
+                  <span className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-neutral-300">
+                    &bull; {isExecutive ? 'Area Riservata Direzione' : 'Control Room'}
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+                  {isExecutive
+                    ? 'Observatio • Defensio • Ligio — Agenda, Rubrica Strategica & Deleghe'
+                    : 'Observatio • Defensio • Ligio — Connessione Sicura'}
+                </p>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <button
