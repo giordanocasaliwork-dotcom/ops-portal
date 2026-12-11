@@ -288,9 +288,9 @@ export default function ExecutiveAppointments({
     const icsLines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Ops Portal//Executive Control Room//IT',
+      'PRODID:-//PRAESIDIUM//Executive Control Room//IT',
       'BEGIN:VEVENT',
-      `UID:appt-${appt.id}@ops-portal`,
+      `UID:appt-${appt.id}@praesidium`,
       `DTSTAMP:${formatIcsDate(new Date().toISOString())}`,
       `DTSTART:${formatIcsDate(appt.start_time)}`,
       `DTEND:${formatIcsDate(appt.end_time)}`,
@@ -331,7 +331,7 @@ export default function ExecutiveAppointments({
       <html lang="it">
       <head>
         <meta charset="utf-8" />
-        <title>Scheda Incontro - ${escapeHtml(appt.title)}</title>
+        <title>PRAESIDIUM • Scheda Incontro - ${escapeHtml(appt.title)}</title>
         <style>
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111; background: #fff; padding: 40px; line-height: 1.5; }
           .header { border-bottom: 2px solid #111; padding-bottom: 14px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; }
@@ -347,7 +347,7 @@ export default function ExecutiveAppointments({
       <body>
         <div class="header">
           <div>
-            <div class="tag">RISERVATO DIREZIONE • SCHEDA BRIEFING INCONTRO</div>
+            <div class="tag">PRAESIDIUM &bull; RISERVATO DIREZIONE &bull; SCHEDA BRIEFING INCONTRO</div>
             <h1>${escapeHtml(appt.title)}</h1>
           </div>
           <div class="tag">STATO: ${escapeHtml(appt.status)}</div>
@@ -365,7 +365,7 @@ export default function ExecutiveAppointments({
           <div class="section-title">Materiali Preparatori &amp; Note Riservate</div>
           <div class="box">${appt.prep_notes ? escapeHtml(appt.prep_notes) : 'Nessuna nota preparatoria.'}</div>
         </div>
-        <div class="footer">Documento generato da Ops Portal • Executive Control Room il ${new Date().toLocaleString('it-IT')}</div>
+        <div class="footer">Documento generato da PRAESIDIUM &bull; Executive Control Room il ${new Date().toLocaleString('it-IT')}</div>
         <script>window.onload = function() { window.print(); };</script>
       </body>
       </html>
@@ -504,7 +504,7 @@ export default function ExecutiveAppointments({
 
   const handleCopySummary = async (appt: ExecutiveAppointment) => {
     const lines = [
-      `SCHEDA INCONTRO DIREZIONE - ${appt.title.toUpperCase()}`,
+      `PRAESIDIUM — SCHEDA INCONTRO DIREZIONE - ${appt.title.toUpperCase()}`,
       `Stato: ${appt.status}`,
       `Data e Ora: ${formatDateTime(appt.start_time)} -> ${formatTimeOnly(appt.end_time)}`,
       `Sede: ${appt.location_type}${appt.location_details ? ' - ' + appt.location_details : ''}`,
