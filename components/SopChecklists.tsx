@@ -345,7 +345,7 @@ export default function SopChecklists({
           </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
-        <div class="footer">Documento generato da Ops Portal il ${new Date().toLocaleString('it-IT')} &mdash; Firma Operatore: ________________________</div>
+        <div class="footer">Documento generato da PRAESIDIUM il ${new Date().toLocaleString('it-IT')} &mdash; Firma Operatore: ________________________</div>
         <script>window.onload = function() { window.print(); };</script>
       </body>
       </html>
