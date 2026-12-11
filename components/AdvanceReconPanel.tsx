@@ -351,7 +351,7 @@ export default function AdvanceReconPanel({
 
   const buildSheetSummaryText = (s: AdvanceReconSheet) => {
     return [
-      `SCHEDA SOPRALLUOGO PREVENTIVO (ADVANCE RECON) — ${s.venue_name.toUpperCase()}`,
+      `PRAESIDIUM — SCHEDA SOPRALLUOGO PREVENTIVO (ADVANCE RECON) — ${s.venue_name.toUpperCase()}`,
       `Data Rilievo: ${formatDateTime(s.recon_date)} | Rischio Sito: ${s.threat_rating}`,
       s.venue_address ? `Indirizzo: ${s.venue_address}` : null,
       `Copertura Radio / Cellulare: ${s.comms_signal_status}`,
@@ -413,7 +413,7 @@ export default function AdvanceReconPanel({
       <html lang="it">
       <head>
         <meta charset="utf-8" />
-        <title>Advance Recon - ${esc(s.venue_name)}</title>
+        <title>PRAESIDIUM • Advance Recon - ${esc(s.venue_name)}</title>
         <style>
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111; background: #fff; padding: 36px; line-height: 1.45; font-size: 13px; }
           .head { border-bottom: 2px solid #111; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
@@ -432,7 +432,7 @@ export default function AdvanceReconPanel({
       <body>
         <div class="head">
           <div>
-            <div class="tag">SCHEDA SOPRALLUOGO PREVENTIVO (ADVANCE RECON SHEET)</div>
+            <div class="tag">PRAESIDIUM &bull; SCHEDA SOPRALLUOGO PREVENTIVO (ADVANCE RECON SHEET)</div>
             <h1>${esc(s.venue_name)}</h1>
           </div>
           <div style="text-align:right;">
@@ -470,7 +470,7 @@ export default function AdvanceReconPanel({
 
         ${photosHtml}
 
-        <div class="footer">Documento generato da Ops Portal il ${new Date().toLocaleString('it-IT')}</div>
+        <div class="footer">Documento generato da PRAESIDIUM il ${new Date().toLocaleString('it-IT')}</div>
         <script>window.onload = function() { window.print(); };</script>
       </body>
       </html>
