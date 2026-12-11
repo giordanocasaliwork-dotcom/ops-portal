@@ -1,9 +1,13 @@
-import './globals.css'
+ import './globals.css'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Ops Portal',
-  description: 'Portale Operativo',
+  title: 'PRAESIDIUM',
+  description: 'PRAESIDIUM — Piattaforma Operativa • Observatio • Defensio • Ligio',
+  icons: {
+    icon: '/praesidium-logo.png',
+    apple: '/praesidium-logo.png',
+  },
 }
 
 export default function RootLayout({
