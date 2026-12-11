@@ -322,7 +322,7 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
 <html lang="it">
 <head>
   <meta charset="utf-8" />
-  <title>Ops Portal - Archivio Cold Storage (${escapeHtml(dateReadable)})</title>
+  <title>PRAESIDIUM - Archivio Cold Storage (${escapeHtml(dateReadable)})</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f4f5; color: #18181b; margin: 0; padding: 28px; font-size: 13px; }
     .container { max-width: 1200px; margin: 0 auto; background: #ffffff; border: 1px solid #d4d4d8; border-radius: 8px; padding: 28px; }
@@ -344,7 +344,7 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
   <div class="container">
     <header>
       <div>
-        <h1>Ops Portal • Archivio Riservato Cold Storage (USB)</h1>
+        <h1>PRAESIDIUM &bull; Archivio Riservato Cold Storage (USB)</h1>
         <div class="meta">Estrazione completa dati operativi, agenda, rubriche e rendicontazione</div>
       </div>
       <div class="meta">
@@ -367,7 +367,7 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
       const slug = getTimestampSlug()
 
       if (format === 'JSON') {
-        const filename = `ops-portal-backup-${slug}.json`
+        const filename = `praesidium-backup-${slug}.json`
         triggerDownload(
           JSON.stringify(dataset, null, 2),
           filename,
@@ -375,7 +375,7 @@ export default function BackupManager({ userEmail, onAuditUpdated }: BackupManag
         )
         setLastBackupInfo(`File ${filename} scaricato. Pronto per salvataggio su drive esterno USB.`)
       } else {
-        const filename = `ops-portal-archivio-${slug}.html`
+        const filename = `praesidium-archivio-${slug}.html`
         const htmlContent = buildStandaloneHtml(dataset)
         triggerDownload(htmlContent, filename, 'text/html;charset=utf-8')
         setLastBackupInfo(
