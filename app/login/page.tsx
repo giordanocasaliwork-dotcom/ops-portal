@@ -1,12 +1,16 @@
  'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '../../utils/supabase/client'
 
 export default function LoginPage() {
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
+  const logoRef = useRef<HTMLImageElement | null>(null)
+
+  const [logoSrc, setLogoSrc] = useState('/praesidium-logo.png')
+  const [logoVisible, setLogoVisible] = useState(true)
 
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [fullName, setFullName] = useState('')
@@ -16,6 +20,18 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (window.location.pathname.startsWith('/ops-portal')) {
+      setLogoVisible(true)
+      setLogoSrc('/ops-portal/praesidium-logo.png')
+      return
+    }
+    const img = logoRef.current
+    if (img && img.complete && img.naturalWidth === 0) {
+      setLogoVisible(false)
+    }
+  }, [])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -105,14 +121,15 @@ export default function LoginPage() {
     <div className="min-h-screen bg-neutral-950 text-neutral-100 flex flex-col justify-center items-center p-4 sm:p-6 font-sans antialiased">
       <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 border-t-2 border-t-amber-500 rounded-xl p-5 sm:p-8 shadow-2xl">
         <div className="mb-6 text-center space-y-2">
-          <img
-            src="/praesidium-logo.png"
-            alt="PRAESIDIUM"
-            onError={(e) => {
-              e.currentTarget.style.display = 'none'
-            }}
-            className="w-20 h-20 sm:w-24 sm:h-24 mx-auto rounded-full object-cover border border-amber-500/60 shadow-xl mb-3"
-          />
+          {logoVisible && (
+            <img
+              ref={logoRef}
+              src={logoSrc}
+              alt="PRAESIDIUM"
+              onError={() => setLogoVisible(false)}
+              className="w-20 h-20 sm:w-24 sm:h-24 mx-auto rounded-full object-cover border border-amber-500/60 shadow-xl mb-3"
+            />
+          )}
           <span className="inline-block px-2.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 text-xs font-bold uppercase tracking-wider">
             Area Riservata
           </span>
