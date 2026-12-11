@@ -336,7 +336,7 @@ function MissionDebriefingPanel({
   const handleCopyDebrief = async () => {
     if (!existing) return
     const lines = [
-      `DEBRIEFING OPERATIVO ARCHIVIATO - ${mission.client_vip.toUpperCase()}`,
+      `PRAESIDIUM — DEBRIEFING OPERATIVO ARCHIVIATO - ${mission.client_vip.toUpperCase()}`,
       `Esito Missione: ${existing.outcome}`,
       `Conclusione Effettiva: ${formatDateTime(existing.actual_end_time)}`,
       `Operatore Esecutore: ${existing.operator_label} (${existing.operator_email})`,
@@ -730,7 +730,7 @@ function MissionRiskPanel({
   const handleCopyBriefing = async () => {
     const legLines = formatLegsSummaryLines(routeLegs)
     const lines = [
-      `BRIEFING LOGISTICO & SICUREZZA - ${clientVip.toUpperCase()}`,
+      `PRAESIDIUM — BRIEFING LOGISTICO & SICUREZZA - ${clientVip.toUpperCase()}`,
       `Finestra: ${formatDate(startTime)} -> ${formatDate(endTime)}`,
       `Tratta Generale: ${pickupPoint} -> ${dropoffPoint}`,
       legLines.length > 0 ? `\nPIANO DI VIAGGIO MULTIMODALE:\n${legLines.join('\n')}` : null,
@@ -1131,7 +1131,7 @@ function ExecutiveBriefPanel({
   const handleCopyExecutiveBrief = async () => {
     const legLines = formatLegsSummaryLines(mission.route_legs)
     const lines = [
-      `EXECUTIVE BRIEFING - ${mission.client_vip.toUpperCase()}`,
+      `PRAESIDIUM — EXECUTIVE BRIEFING - ${mission.client_vip.toUpperCase()}`,
       `Orario: ${formatDate(mission.start_time)} -> ${formatDate(mission.end_time)}`,
       `Spostamento: ${mission.pickup_point} -> ${mission.dropoff_point}`,
       legLines.length > 0 ? `Tappe Multimodali:\n${legLines.join('\n')}` : null,
@@ -1719,13 +1719,13 @@ export default function MissionBoard({
     const icsLines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Ops Portal//Mission Control//IT',
+      'PRODID:-//PRAESIDIUM//Mission Control//IT',
       'BEGIN:VEVENT',
-      `UID:mission-${mission.id}@ops-portal`,
+      `UID:mission-${mission.id}@praesidium`,
       `DTSTAMP:${formatIcsDate(new Date().toISOString())}`,
       `DTSTART:${formatIcsDate(mission.start_time)}`,
       `DTEND:${formatIcsDate(mission.end_time)}`,
-      `SUMMARY:${escapeIcsText(`Movimento: ${mission.client_vip}`)}`,
+      `SUMMARY:${escapeIcsText(`PRAESIDIUM — Movimento: ${mission.client_vip}`)}`,
       `LOCATION:${escapeIcsText(`${mission.pickup_point} -> ${mission.dropoff_point}`)}`,
       `DESCRIPTION:${escapeIcsText(descParts.join('\n\n'))}`,
       'END:VEVENT',
@@ -1751,7 +1751,7 @@ export default function MissionBoard({
     const sectorText = formatSectorBadge(mission.client_sector)
 
     const lines = [
-      `SCHEDA MISSIONE & ANALISI TATTICA - ${mission.client_vip.toUpperCase()}`,
+      `PRAESIDIUM — SCHEDA MISSIONE & ANALISI TATTICA - ${mission.client_vip.toUpperCase()}`,
       sectorText ? `Profilo Operativo: ${sectorText}` : null,
       `Stato: ${mission.status.toUpperCase()}${
         mission.debriefing_completed_at ? ' (ARCHIVIATA IN REGISTRO)' : ''
@@ -1859,7 +1859,7 @@ export default function MissionBoard({
       <html lang="it">
       <head>
         <meta charset="utf-8" />
-        <title>Briefing Missione - ${escapeHtml(mission.client_vip)}</title>
+        <title>PRAESIDIUM • Briefing Missione - ${escapeHtml(mission.client_vip)}</title>
         <style>
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111; background: #fff; padding: 36px; line-height: 1.5; font-size: 13px; }
           .header { border-bottom: 2px solid #111; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
@@ -1877,7 +1877,7 @@ export default function MissionBoard({
       <body>
         <div class="header">
           <div>
-            <div class="tag">SCHEDA OPERATIVA &amp; TRAVEL RISK ASSESSMENT${sectorText ? ` &bull; ${escapeHtml(sectorText)}` : ''}</div>
+            <div class="tag">PRAESIDIUM &bull; SCHEDA OPERATIVA &amp; TRAVEL RISK ASSESSMENT${sectorText ? ` &bull; ${escapeHtml(sectorText)}` : ''}</div>
             <h1>${escapeHtml(mission.client_vip)}</h1>
           </div>
           <div style="text-align:right;">
@@ -1924,7 +1924,7 @@ export default function MissionBoard({
           <div class="box">${risk?.emergency_contacts ? escapeHtml(risk.emergency_contacts) : 'NUE 112 - Unita di Crisi Farnesina +39 06 36225'}</div>
         </div>
 
-        <div class="footer">Documento generato da Ops Portal il ${new Date().toLocaleString('it-IT')}</div>
+        <div class="footer">Documento generato da PRAESIDIUM il ${new Date().toLocaleString('it-IT')}</div>
         <script>window.onload = function() { window.print(); };</script>
       </body>
       </html>
@@ -2106,7 +2106,7 @@ export default function MissionBoard({
         : `PROSSIME MOVIMENTAZIONI ATTIVE (${targetMissions.length} pianificate)`
 
     const lines: string[] = [
-      `MORNING BRIEFING DIREZIONE - ${todayStr.toUpperCase()}`,
+      `PRAESIDIUM — MORNING BRIEFING DIREZIONE - ${todayStr.toUpperCase()}`,
       headerLabel,
       '==================================================',
     ]
@@ -2253,7 +2253,7 @@ export default function MissionBoard({
       <html lang="it">
       <head>
         <meta charset="utf-8" />
-        <title>Morning Briefing Direzione - ${escapeHtml(todayStr)}</title>
+        <title>PRAESIDIUM • Morning Briefing Direzione - ${escapeHtml(todayStr)}</title>
         <style>
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111; background: #fff; padding: 36px; line-height: 1.45; font-size: 13px; }
           .top { border-bottom: 2px solid #111; padding-bottom: 10px; margin-bottom: 20px; }
@@ -2267,14 +2267,16 @@ export default function MissionBoard({
           .meta { background: #f8fafc; padding: 8px 10px; border-radius: 4px; margin-bottom: 8px; }
           .sub { margin-top: 8px; padding-left: 10px; border-left: 3px solid #64748b; }
           .sub-planb { margin-top: 8px; padding: 8px 10px; border-left: 3px solid #047857; background: #f0fdf4; }
+          .footer { margin-top: 28px; font-size: 11px; color: #666; border-top: 1px solid #ddd; padding-top: 10px; }
         </style>
       </head>
       <body>
         <div class="top">
-          <div class="tag">RISERVATO DIREZIONE • MORNING BRIEFING ESECUTIVO</div>
+          <div class="tag">PRAESIDIUM &bull; RISERVATO DIREZIONE &bull; MORNING BRIEFING ESECUTIVO</div>
           <h1>${escapeHtml(todayStr)}</h1>
         </div>
         ${cardsHtml}
+        <div class="footer">Documento generato da PRAESIDIUM il ${new Date().toLocaleString('it-IT')}</div>
         <script>window.onload = function() { window.print(); };</script>
       </body>
       </html>
