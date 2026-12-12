@@ -1,6 +1,6 @@
  'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '../utils/supabase/client'
 
 interface SiteOption {
@@ -40,6 +40,13 @@ interface TrafficMonitorProps {
   userEmail?: string
 }
 
+interface CachedTrafficEntry {
+  timestamp: number
+  report: TrafficReport50Km
+  model: string | null
+  generatedAt: string
+}
+
 const DEFAULT_CENTER: TrafficCenter = {
   lat: 41.8339,
   lon: 12.4706,
@@ -48,12 +55,19 @@ const DEFAULT_CENTER: TrafficCenter = {
 }
 
 const RADIUS_KM = 50
+const TRAFFIC_CACHE_STORAGE_KEY = 'praesidium_traffic_cache_v1'
+const TRAFFIC_CACHE_TTL_MS = 15 * 60 * 1000
+
+function getTrafficCoordKey(lat: number, lon: number): string {
+  return `${lat.toFixed(2)}_${lon.toFixed(2)}`
+}
 
 export default function TrafficMonitor(_props: TrafficMonitorProps) {
   const supabase = useMemo(() => createClient(), [])
 
   const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [center, setCenter] = useState<TrafficCenter>(DEFAULT_CENTER)
+  const [gpsReady, setGpsReady] = useState(false)
   const [sites, setSites] = useState<SiteOption[]>([])
   const [selectedSiteId, setSelectedSiteId] = useState<string>('')
   const [locatingGps, setLocatingGps] = useState(false)
@@ -68,6 +82,28 @@ export default function TrafficMonitor(_props: TrafficMonitorProps) {
   const [reportGeneratedAt, setReportGeneratedAt] = useState<string | null>(null)
   const [copiedBulletin, setCopiedBulletin] = useState(false)
 
+  const cacheRef = useRef<Record<string, CachedTrafficEntry>>({})
+  const inFlightKeyRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    try {
+      const raw = window.localStorage.getItem(TRAFFIC_CACHE_STORAGE_KEY)
+      if (raw) cacheRef.current = JSON.parse(raw)
+    } catch {
+      // ignora errori storage
+    }
+  }, [])
+
+  const saveCache = useCallback(() => {
+    if (typeof window === 'undefined') return
+    try {
+      window.localStorage.setItem(TRAFFIC_CACHE_STORAGE_KEY, JSON.stringify(cacheRef.current))
+    } catch {
+      // ignora quota storage
+    }
+  }, [])
+
   useEffect(() => {
     const loadSites = async () => {
       const { data } = await supabase
@@ -81,6 +117,7 @@ export default function TrafficMonitor(_props: TrafficMonitorProps) {
 
   const acquireGpsLocation = useCallback((silent = false) => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      setGpsReady(true)
       if (!silent) {
         setError('Geolocalizzazione GPS non supportata da questo browser.')
       }
@@ -107,9 +144,11 @@ export default function TrafficMonitor(_props: TrafficMonitorProps) {
         setReportModel(null)
         setReportGeneratedAt(null)
         setLocatingGps(false)
+        setGpsReady(true)
       },
       (err) => {
         setLocatingGps(false)
+        setGpsReady(true)
         if (!silent) {
           if (err.code === 1) {
             setError(
@@ -127,6 +166,99 @@ export default function TrafficMonitor(_props: TrafficMonitorProps) {
   useEffect(() => {
     acquireGpsLocation(true)
   }, [acquireGpsLocation])
+
+  const runTrafficAnalysis = useCallback(
+    async (targetCenter: TrafficCenter, forceFresh = false) => {
+      const cacheKey = getTrafficCoordKey(targetCenter.lat, targetCenter.lon)
+      const now = Date.now()
+      const cached = cacheRef.current[cacheKey]
+
+      if (!forceFresh && cached && now - cached.timestamp < TRAFFIC_CACHE_TTL_MS) {
+        setReport(cached.report)
+        setReportModel(cached.model)
+        setReportGeneratedAt(cached.generatedAt)
+        return
+      }
+
+      if (inFlightKeyRef.current === cacheKey && !forceFresh) {
+        return
+      }
+
+      inFlightKeyRef.current = cacheKey
+      setAnalyzingTraffic(true)
+      if (forceFresh) setError(null)
+
+      try {
+        const { data, error: fnError } = await supabase.functions.invoke('analyze-route-risk', {
+          body: {
+            mode: 'local_traffic_50km',
+            lat: targetCenter.lat,
+            lon: targetCenter.lon,
+            radius_km: RADIUS_KM,
+            label: targetCenter.label,
+          },
+        })
+
+        if (fnError) {
+          throw new Error(fnError.message || 'Errore invocazione analisi viabilità 50 km.')
+        }
+
+        if (data?.error) {
+          throw new Error(String(data.error))
+        }
+
+        if (!data?.traffic_report) {
+          throw new Error('Risposta bollettino viabilità non valida.')
+        }
+
+        const parsedReport = data.traffic_report as TrafficReport50Km
+        const parsedModel = data.model ? String(data.model) : null
+        const generatedTime = data.generated_at
+          ? new Date(String(data.generated_at)).toLocaleTimeString('it-IT', {
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : new Date().toLocaleTimeString('it-IT', {
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+
+        setReport(parsedReport)
+        setReportModel(parsedModel)
+        setReportGeneratedAt(generatedTime)
+
+        cacheRef.current[cacheKey] = {
+          timestamp: Date.now(),
+          report: parsedReport,
+          model: parsedModel,
+          generatedAt: generatedTime,
+        }
+        saveCache()
+      } catch (err: unknown) {
+        if (cached) {
+          setReport(cached.report)
+          setReportModel(cached.model)
+          setReportGeneratedAt(cached.generatedAt)
+        }
+        if (forceFresh) {
+          const msg =
+            err instanceof Error ? err.message : 'Errore durante l’analisi della viabilità locale.'
+          setError(msg)
+        }
+      } finally {
+        if (inFlightKeyRef.current === cacheKey) {
+          inFlightKeyRef.current = null
+        }
+        setAnalyzingTraffic(false)
+      }
+    },
+    [supabase, saveCache]
+  )
+
+  useEffect(() => {
+    if (!gpsReady) return
+    runTrafficAnalysis(center, false)
+  }, [gpsReady, center, runTrafficAnalysis])
 
   const handleSelectSite = async (siteId: string) => {
     setSelectedSiteId(siteId)
@@ -175,54 +307,7 @@ export default function TrafficMonitor(_props: TrafficMonitorProps) {
   }
 
   const handleAnalyzeLocalTraffic = async () => {
-    setAnalyzingTraffic(true)
-    setError(null)
-
-    try {
-      const { data, error: fnError } = await supabase.functions.invoke('analyze-route-risk', {
-        body: {
-          mode: 'local_traffic_50km',
-          lat: center.lat,
-          lon: center.lon,
-          radius_km: RADIUS_KM,
-          label: center.label,
-        },
-      })
-
-      if (fnError) {
-        throw new Error(fnError.message || 'Errore invocazione analisi viabilità 50 km.')
-      }
-
-      if (data?.error) {
-        throw new Error(String(data.error))
-      }
-
-      if (!data?.traffic_report) {
-        throw new Error('Risposta bollettino viabilità non valida.')
-      }
-
-      setReport(data.traffic_report as TrafficReport50Km)
-      setReportModel(data.model ? String(data.model) : null)
-      setReportGeneratedAt(
-        data.generated_at
-          ? new Date(String(data.generated_at)).toLocaleTimeString('it-IT', {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-            })
-          : new Date().toLocaleTimeString('it-IT', {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-            })
-      )
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : 'Errore durante l’analisi della viabilità locale.'
-      setError(msg)
-    } finally {
-      setAnalyzingTraffic(false)
-    }
+    await runTrafficAnalysis(center, true)
   }
 
   const handleCopyBulletin = async () => {
@@ -283,6 +368,60 @@ export default function TrafficMonitor(_props: TrafficMonitorProps) {
     return 'bg-neutral-900 text-neutral-300 border-neutral-700'
   }
 
+  const headerIndicator = useMemo(() => {
+    if (!report) {
+      if (analyzingTraffic || locatingGps) {
+        return {
+          className: 'bg-neutral-950 text-orange-300 border-orange-800/70',
+          label: 'Verifica Viabilità...',
+          hasIssue: false,
+        }
+      }
+      return {
+        className: 'bg-neutral-950 text-neutral-400 border-neutral-700',
+        label: 'Check Manuale',
+        hasIssue: false,
+      }
+    }
+
+    const incidentCount = report.incidents.length
+    const hasCritical =
+      report.status_level === 'CRITICO' ||
+      report.incidents.some((inc) => inc.severity === 'CRITICA')
+
+    if (hasCritical) {
+      return {
+        className: 'bg-red-950 text-red-300 border-red-600 animate-pulse cursor-pointer',
+        label:
+          incidentCount > 0
+            ? incidentCount === 1
+              ? '1 Criticità Rilevata'
+              : `${incidentCount} Criticità Rilevate`
+            : 'Allerta Viabilità Critica',
+        hasIssue: true,
+      }
+    }
+
+    if (report.status_level === 'ATTENZIONE' || incidentCount > 0) {
+      return {
+        className: 'bg-amber-950/90 text-amber-300 border-amber-500 animate-pulse cursor-pointer',
+        label:
+          incidentCount > 0
+            ? incidentCount === 1
+              ? '1 Criticità / Rallentamento'
+              : `${incidentCount} Criticità / Rallentamenti`
+            : 'Attenzione Viabilità',
+        hasIssue: true,
+      }
+    }
+
+    return {
+      className: 'bg-emerald-950/70 text-emerald-300 border-emerald-700',
+      label: 'Nessuna Criticità',
+      hasIssue: false,
+    }
+  }, [report, analyzingTraffic, locatingGps])
+
   const wazeEmbedUrl = `https://embed.waze.com/iframe?zoom=10&lat=${center.lat}&lon=${center.lon}&ct=livemap`
   const googleTrafficUrl = `https://www.google.com/maps/@${center.lat},${center.lon},11z/data=!5m1!1e1`
 
@@ -311,9 +450,29 @@ export default function TrafficMonitor(_props: TrafficMonitorProps) {
             >
               {isPanelOpen ? 'Chiudi Sezione' : 'Apri Sezione'}
             </button>
+            <span
+              onClick={() => {
+                if (headerIndicator.hasIssue && !isPanelOpen) {
+                  setIsPanelOpen(true)
+                }
+              }}
+              title={
+                headerIndicator.hasIssue
+                  ? 'Clicca per aprire e leggere le criticità rilevate'
+                  : 'Stato viabilità nel raggio di 50 km'
+              }
+              className={`px-2.5 py-0.5 rounded-md border text-xs uppercase font-bold shrink-0 ${headerIndicator.className}`}
+            >
+              {headerIndicator.label}
+            </span>
           </div>
           <p className="text-xs sm:text-sm text-neutral-400 mt-1.5">
-            Mappa live H24, incidenti, chiusure stradali e bollettino AI su richiesta entro {RADIUS_KM} km • Indipendente dall&apos;analisi missioni
+            Centro Radar:{' '}
+            <strong className="text-neutral-100">
+              {center.label} ({center.lat.toFixed(4)}, {center.lon.toFixed(4)})
+            </strong>
+            {' • '}Raggio: <strong className="text-orange-300">{RADIUS_KM} km</strong>
+            {reportGeneratedAt ? ` • Ultimo check: ${reportGeneratedAt}` : ''}
           </p>
         </div>
 
@@ -466,7 +625,7 @@ export default function TrafficMonitor(_props: TrafficMonitorProps) {
             </div>
           </div>
 
-          {/* BOLLETTINO TESTUALE VIABILITA' 50 KM SU RICHIESTA */}
+          {/* BOLLETTINO TESTUALE VIABILITA' 50 KM */}
           <div className="bg-neutral-950 border border-orange-900/50 rounded-xl p-4 space-y-3.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
