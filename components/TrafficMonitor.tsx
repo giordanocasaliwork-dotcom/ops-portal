@@ -62,6 +62,27 @@ function getTrafficCoordKey(lat: number, lon: number): string {
   return `${lat.toFixed(2)}_${lon.toFixed(2)}`
 }
 
+async function resolveLocalityName(lat: number, lon: number): Promise<string> {
+  try {
+    const res = await fetch(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=it`
+    )
+    if (!res.ok) return 'Posizione GPS Attuale'
+    const data = (await res.json()) as {
+      city?: string
+      locality?: string
+      principalSubdivision?: string
+      countryName?: string
+    }
+    const parts = [data.city || data.locality, data.principalSubdivision, data.countryName].filter(
+      Boolean
+    )
+    return parts.length > 0 ? parts.join(', ') : 'Posizione GPS Attuale'
+  } catch {
+    return 'Posizione GPS Attuale'
+  }
+}
+
 export default function TrafficMonitor(_props: TrafficMonitorProps) {
   const supabase = useMemo(() => createClient(), [])
 
@@ -128,15 +149,17 @@ export default function TrafficMonitor(_props: TrafficMonitorProps) {
     if (!silent) setError(null)
 
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         const lat = Number(pos.coords.latitude.toFixed(6))
         const lon = Number(pos.coords.longitude.toFixed(6))
         const accuracy = Math.round(pos.coords.accuracy)
+        const localityLabel = await resolveLocalityName(lat, lon)
+
         setSelectedSiteId('')
         setCenter({
           lat,
           lon,
-          label: `Posizione GPS Attuale (${lat}, ${lon})`,
+          label: localityLabel,
           accuracy,
           source: 'gps',
         })
