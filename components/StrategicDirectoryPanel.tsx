@@ -9,6 +9,8 @@ export type ContactAccessTier =
   | 'RISERVATO / BLOCCO'
   | 'NON GRADITO / DIVIETO ACCESSO'
 
+export type ContactNdaStatus = 'ATTIVO' | 'IN CORSO' | 'NON RICHIESTO'
+
 export interface ExecutiveContact {
   id: string
   created_at: string
@@ -17,7 +19,7 @@ export interface ExecutiveContact {
   role_title: string | null
   category: string
   access_tier: ContactAccessTier
-  nda_status: 'ATTIVO' | 'IN CORSO' | 'NON RICHIESTO'
+  nda_status: ContactNdaStatus
   phone: string | null
   email: string | null
   relationship_notes: string | null
@@ -55,6 +57,36 @@ interface StrategicDirectoryPanelProps {
   onAuditUpdated?: () => void
 }
 
+interface ImportCandidateContact {
+  tempId: string
+  selected: boolean
+  isDuplicate: boolean
+  full_name: string
+  organization: string
+  role_title: string
+  phone: string
+  email: string
+  relationship_notes: string
+  category: string
+  access_tier: ContactAccessTier
+  nda_status: ContactNdaStatus
+}
+
+interface NativeContactResult {
+  name?: string[]
+  tel?: string[]
+  email?: string[]
+}
+
+interface NavigatorWithContacts extends Navigator {
+  contacts?: {
+    select: (
+      properties: Array<'name' | 'tel' | 'email'>,
+      options?: { multiple?: boolean }
+    ) => Promise<NativeContactResult[]>
+  }
+}
+
 function isContactUnwanted(c: ExecutiveContact): boolean {
   return Boolean(c.is_unwanted) || c.access_tier === 'NON GRADITO / DIVIETO ACCESSO'
 }
@@ -68,6 +100,230 @@ function getErrorMessage(err: unknown, fallback: string): string {
   return fallback
 }
 
+function normalizePhoneCompare(phone: string | null | undefined): string {
+  if (!phone) return ''
+  return phone.replace(/\D/g, '').slice(-9)
+}
+
+function decodeQuotedPrintableUtf8(input: string): string {
+  const softUnfolded = input.replace(/=\r?\n/g, '')
+  const bytes: number[] = []
+  for (let i = 0; i < softUnfolded.length; i++) {
+    if (
+      softUnfolded[i] === '=' &&
+      i + 2 < softUnfolded.length &&
+      /^[0-9A-Fa-f]{2}$/.test(softUnfolded.slice(i + 1, i + 3))
+    ) {
+      bytes.push(parseInt(softUnfolded.slice(i + 1, i + 3), 16))
+      i += 2
+    } else {
+      bytes.push(softUnfolded.charCodeAt(i))
+    }
+  }
+  try {
+    return new TextDecoder('utf-8').decode(new Uint8Array(bytes))
+  } catch {
+    return softUnfolded
+  }
+}
+
+function unescapeVcardValue(val: string): string {
+  return val
+    .replace(/\\n/gi, ' ')
+    .replace(/\\,/g, ',')
+    .replace(/\\;/g, ';')
+    .replace(/\\\\/g, '\\')
+    .trim()
+}
+
+function parseVcardContent(rawText: string): Array<{
+  full_name: string
+  organization: string
+  role_title: string
+  phone: string
+  email: string
+  relationship_notes: string
+}> {
+  // Unfold righe spezzate RFC 6350/2426 (CRLF + spazio o tab)
+  const unfolded = rawText.replace(/\r?\n[ \t]/g, '')
+  const blocks = unfolded.split(/BEGIN:VCARD/i).slice(1)
+  const results: Array<{
+    full_name: string
+    organization: string
+    role_title: string
+    phone: string
+    email: string
+    relationship_notes: string
+  }> = []
+
+  for (const block of blocks) {
+    const endIdx = block.search(/END:VCARD/i)
+    const body = endIdx >= 0 ? block.slice(0, endIdx) : block
+    const lines = body.split(/\r?\n/).filter((l) => l.trim().length > 0)
+
+    let fn = ''
+    let nFormatted = ''
+    let org = ''
+    let title = ''
+    let note = ''
+    const phones: string[] = []
+    const emails: string[] = []
+
+    for (const line of lines) {
+      const colonIdx = line.indexOf(':')
+      if (colonIdx <= 0) continue
+      const propPart = line.slice(0, colonIdx)
+      let valPart = line.slice(colonIdx + 1)
+
+      const isQp = /ENCODING=QUOTED-PRINTABLE/i.test(propPart)
+      if (isQp) {
+        valPart = decodeQuotedPrintableUtf8(valPart)
+      }
+
+      const propName = propPart.split(';')[0].trim().toUpperCase()
+
+      if (propName === 'FN') {
+        fn = unescapeVcardValue(valPart)
+      } else if (propName === 'N' && !nFormatted) {
+        const parts = valPart.split(';').map((p) => unescapeVcardValue(p))
+        const first = parts[1] || ''
+        const last = parts[0] || ''
+        nFormatted = [first, last].filter(Boolean).join(' ').trim()
+      } else if (propName === 'TEL') {
+        const cleaned = unescapeVcardValue(valPart)
+        if (cleaned && !phones.includes(cleaned)) phones.push(cleaned)
+      } else if (propName === 'EMAIL') {
+        const cleaned = unescapeVcardValue(valPart)
+        if (cleaned && !emails.includes(cleaned)) emails.push(cleaned)
+      } else if (propName === 'ORG') {
+        org = valPart
+          .split(';')
+          .map((p) => unescapeVcardValue(p))
+          .filter(Boolean)
+          .join(' — ')
+      } else if (propName === 'TITLE') {
+        title = unescapeVcardValue(valPart)
+      } else if (propName === 'NOTE') {
+        note = unescapeVcardValue(valPart)
+      }
+    }
+
+    const fullName = (fn || nFormatted).trim()
+    if (!fullName && phones.length === 0 && emails.length === 0) continue
+
+    results.push({
+      full_name: fullName || phones[0] || emails[0] || 'Contatto Importato',
+      organization: org,
+      role_title: title,
+      phone: phones.join(' / '),
+      email: emails[0] || '',
+      relationship_notes: note,
+    })
+  }
+
+  return results
+}
+
+function parseCsvLine(line: string, delimiter: string): string[] {
+  const cells: string[] = []
+  let current = ''
+  let inQuotes = false
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"'
+        i++
+      } else {
+        inQuotes = !inQuotes
+      }
+    } else if (ch === delimiter && !inQuotes) {
+      cells.push(current.trim())
+      current = ''
+    } else {
+      current += ch
+    }
+  }
+  cells.push(current.trim())
+  return cells
+}
+
+function parseCsvContacts(rawText: string): Array<{
+  full_name: string
+  organization: string
+  role_title: string
+  phone: string
+  email: string
+  relationship_notes: string
+}> {
+  const cleanText = rawText.replace(/^\uFEFF/, '')
+  const lines = cleanText.split(/\r?\n/).filter((l) => l.trim().length > 0)
+  if (lines.length < 2) return []
+
+  const delimiter =
+    (lines[0].match(/;/g)?.length || 0) > (lines[0].match(/,/g)?.length || 0) ? ';' : ','
+  const headers = parseCsvLine(lines[0], delimiter).map((h) => h.toLowerCase())
+
+  const findCol = (patterns: RegExp[]): number =>
+    headers.findIndex((h) => patterns.some((rx) => rx.test(h)))
+
+  const fullNameIdx = findCol([/^name$/, /^full[\s_]?name$/, /^nome completo$/, /^nominativo$/])
+  const firstNameIdx = findCol([/^first[\s_]?name$/, /^nome$/, /^given[\s_]?name$/])
+  const middleNameIdx = findCol([/^middle[\s_]?name$/, /^secondo nome$/])
+  const lastNameIdx = findCol([/^last[\s_]?name$/, /^cognome$/, /^family[\s_]?name$/])
+  const orgIdx = findCol([/organization[\s_]?name/, /^company$/, /^azienda$/, /^societ/, /^organizzazione$/])
+  const roleIdx = findCol([/organization[\s_]?title/, /^title$/, /^role/, /^ruolo$/, /^qualifica$/])
+  const phoneIdx = findCol([/phone\s*1.*value/, /^phone/, /^mobile/, /^tel/, /^cellulare$/])
+  const phone2Idx = findCol([/phone\s*2.*value/])
+  const emailIdx = findCol([/e-?mail\s*1.*value/, /^e-?mail/, /^posta$/])
+  const noteIdx = findCol([/^notes?$/, /^note$/, /^descrizione$/])
+
+  const results: Array<{
+    full_name: string
+    organization: string
+    role_title: string
+    phone: string
+    email: string
+    relationship_notes: string
+  }> = []
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = parseCsvLine(lines[i], delimiter)
+    const directName = fullNameIdx >= 0 ? cols[fullNameIdx] || '' : ''
+    const composedName = [
+      firstNameIdx >= 0 ? cols[firstNameIdx] || '' : '',
+      middleNameIdx >= 0 ? cols[middleNameIdx] || '' : '',
+      lastNameIdx >= 0 ? cols[lastNameIdx] || '' : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .trim()
+
+    const fullName = (directName || composedName).trim()
+    const p1 = phoneIdx >= 0 ? cols[phoneIdx] || '' : ''
+    const p2 = phone2Idx >= 0 ? cols[phone2Idx] || '' : ''
+    const phone = [p1, p2].filter(Boolean).join(' / ')
+    const email = emailIdx >= 0 ? cols[emailIdx] || '' : ''
+    const org = orgIdx >= 0 ? cols[orgIdx] || '' : ''
+    const role = roleIdx >= 0 ? cols[roleIdx] || '' : ''
+    const notes = noteIdx >= 0 ? cols[noteIdx] || '' : ''
+
+    if (!fullName && !phone && !email) continue
+
+    results.push({
+      full_name: fullName || phone || email,
+      organization: org,
+      role_title: role,
+      phone,
+      email,
+      relationship_notes: notes,
+    })
+  }
+
+  return results
+}
+
 export default function StrategicDirectoryPanel({
   userEmail,
   userId,
@@ -75,6 +331,7 @@ export default function StrategicDirectoryPanel({
 }: StrategicDirectoryPanelProps) {
   const supabase = useMemo(() => createClient(), [])
   const contactFormRef = useRef<HTMLFormElement | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [contacts, setContacts] = useState<ExecutiveContact[]>([])
@@ -82,6 +339,7 @@ export default function StrategicDirectoryPanel({
   const [sites, setSites] = useState<SiteOption[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [successNotice, setSuccessNotice] = useState<string | null>(null)
 
   // Stati Rubrica Strategica & Watchlist Non Graditi
   const [contactSearch, setContactSearch] = useState('')
@@ -93,12 +351,20 @@ export default function StrategicDirectoryPanel({
   const [contactRole, setContactRole] = useState('')
   const [contactCategory, setContactCategory] = useState('Cliente / Partner')
   const [contactTier, setContactTier] = useState<ContactAccessTier>('FILTRO SEGRETERIA')
-  const [contactNda, setContactNda] = useState<'ATTIVO' | 'IN CORSO' | 'NON RICHIESTO'>(
-    'NON RICHIESTO'
-  )
+  const [contactNda, setContactNda] = useState<ContactNdaStatus>('NON RICHIESTO')
   const [contactPhone, setContactPhone] = useState('')
   const [contactEmail, setContactEmail] = useState('')
   const [contactNotes, setContactNotes] = useState('')
+
+  // Stati Importazione Rubrica (Contact Picker Android + .vcf/.csv)
+  const [showImportPanel, setShowImportPanel] = useState(false)
+  const [supportsNativePicker, setSupportsNativePicker] = useState(false)
+  const [importCandidates, setImportCandidates] = useState<ImportCandidateContact[]>([])
+  const [defaultImportTier, setDefaultImportTier] =
+    useState<ContactAccessTier>('FILTRO SEGRETERIA')
+  const [defaultImportNda, setDefaultImportNda] = useState<ContactNdaStatus>('NON RICHIESTO')
+  const [defaultImportCategory, setDefaultImportCategory] = useState('Cliente / Partner')
+  const [importingBulk, setImportingBulk] = useState(false)
 
   // Campi specifici Soggetto NON Gradito
   const [contactAlertLevel, setContactAlertLevel] = useState<
@@ -120,6 +386,13 @@ export default function StrategicDirectoryPanel({
   const [sightingNotifyTelegram, setSightingNotifyTelegram] = useState(true)
   const [savingSighting, setSavingSighting] = useState(false)
   const [confirmDeleteSightingId, setConfirmDeleteSightingId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (typeof navigator !== 'undefined') {
+      const nav = navigator as NavigatorWithContacts
+      setSupportsNativePicker(Boolean(nav.contacts && typeof nav.contacts.select === 'function'))
+    }
+  }, [])
 
   const toLocalInputFormat = (isoString: string) => {
     const d = new Date(isoString)
@@ -169,10 +442,244 @@ export default function StrategicDirectoryPanel({
     return () => clearTimeout(timer)
   }, [confirmDeleteSightingId])
 
+  useEffect(() => {
+    if (!successNotice) return
+    const timer = setTimeout(() => setSuccessNotice(null), 6000)
+    return () => clearTimeout(timer)
+  }, [successNotice])
+
   const unwantedContacts = useMemo(
     () => contacts.filter((c) => isContactUnwanted(c)),
     [contacts]
   )
+
+  const checkIsDuplicate = useCallback(
+    (name: string, phone: string, email: string): boolean => {
+      const normName = name.trim().toLowerCase()
+      const normPhone = normalizePhoneCompare(phone)
+      const normEmail = email.trim().toLowerCase()
+
+      return contacts.some((existing) => {
+        if (normName && existing.full_name.trim().toLowerCase() === normName) return true
+        if (normEmail && existing.email && existing.email.trim().toLowerCase() === normEmail) {
+          return true
+        }
+        if (normPhone && normPhone.length >= 7) {
+          const exPhone = normalizePhoneCompare(existing.phone)
+          if (exPhone && exPhone === normPhone) return true
+        }
+        return false
+      })
+    },
+    [contacts]
+  )
+
+  const stageImportedItems = useCallback(
+    (
+      rawItems: Array<{
+        full_name: string
+        organization: string
+        role_title: string
+        phone: string
+        email: string
+        relationship_notes: string
+      }>
+    ) => {
+      if (rawItems.length === 0) {
+        setError('Nessun contatto valido trovato nella selezione o nel file caricato.')
+        return
+      }
+
+      const mapped: ImportCandidateContact[] = rawItems.map((item, idx) => {
+        const dup = checkIsDuplicate(item.full_name, item.phone, item.email)
+        return {
+          tempId: `imp_${Date.now()}_${idx}`,
+          selected: !dup,
+          isDuplicate: dup,
+          full_name: item.full_name,
+          organization: item.organization,
+          role_title: item.role_title,
+          phone: item.phone,
+          email: item.email,
+          relationship_notes: item.relationship_notes,
+          category:
+            defaultImportTier === 'NON GRADITO / DIVIETO ACCESSO'
+              ? 'Soggetto Non Gradito / Watchlist'
+              : defaultImportCategory,
+          access_tier: defaultImportTier,
+          nda_status: defaultImportNda,
+        }
+      })
+
+      setImportCandidates(mapped)
+      setError(null)
+    },
+    [checkIsDuplicate, defaultImportCategory, defaultImportNda, defaultImportTier]
+  )
+
+  const handleOpenAndroidContactPicker = async () => {
+    setError(null)
+    const nav = navigator as NavigatorWithContacts
+    if (!nav.contacts || typeof nav.contacts.select !== 'function') {
+      setError(
+        'Il selettore rubrica nativo è disponibile su Chrome per Android. Da desktop esporta i contatti in .vcf o .csv e caricali qui sotto.'
+      )
+      return
+    }
+
+    try {
+      const picked = await nav.contacts.select(['name', 'tel', 'email'], { multiple: true })
+      if (!picked || picked.length === 0) return
+
+      const normalized = picked
+        .map((p) => {
+          const fullName = (p.name || []).map((n) => n.trim()).filter(Boolean).join(' ')
+          const phone = (p.tel || []).map((t) => t.trim()).filter(Boolean).join(' / ')
+          const email = (p.email || []).map((e) => e.trim()).filter(Boolean)[0] || ''
+          return {
+            full_name: fullName || phone || email || 'Contatto Rubrica',
+            organization: '',
+            role_title: '',
+            phone,
+            email,
+            relationship_notes: 'Importato da rubrica dispositivo',
+          }
+        })
+        .filter((item) => item.full_name || item.phone || item.email)
+
+      stageImportedItems(normalized)
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') return
+      setError(
+        getErrorMessage(
+          err,
+          'Impossibile accedere alla rubrica del dispositivo. Usa il caricamento file .vcf o .csv.'
+        )
+      )
+    }
+  }
+
+  const handleImportFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setError(null)
+
+    try {
+      const text = await file.text()
+      const lowerName = file.name.toLowerCase()
+
+      if (lowerName.endsWith('.vcf') || lowerName.endsWith('.vcard') || /BEGIN:VCARD/i.test(text)) {
+        const parsed = parseVcardContent(text)
+        stageImportedItems(parsed)
+      } else {
+        const parsed = parseCsvContacts(text)
+        stageImportedItems(parsed)
+      }
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Errore durante la lettura del file contatti (.vcf / .csv).'))
+    } finally {
+      e.target.value = ''
+    }
+  }
+
+  const applyBatchDefaultsToCandidates = (
+    nextTier: ContactAccessTier,
+    nextNda: ContactNdaStatus,
+    nextCategory: string
+  ) => {
+    setImportCandidates((prev) =>
+      prev.map((item) => ({
+        ...item,
+        access_tier: nextTier,
+        nda_status: nextNda,
+        category:
+          nextTier === 'NON GRADITO / DIVIETO ACCESSO'
+            ? 'Soggetto Non Gradito / Watchlist'
+            : nextCategory,
+      }))
+    )
+  }
+
+  const updateCandidateField = <K extends keyof ImportCandidateContact>(
+    tempId: string,
+    field: K,
+    value: ImportCandidateContact[K]
+  ) => {
+    setImportCandidates((prev) =>
+      prev.map((item) => {
+        if (item.tempId !== tempId) return item
+        const updated = { ...item, [field]: value }
+        if (field === 'access_tier' && value === 'NON GRADITO / DIVIETO ACCESSO') {
+          updated.category = 'Soggetto Non Gradito / Watchlist'
+        }
+        return updated
+      })
+    )
+  }
+
+  const handleConfirmBulkImport = async () => {
+    const selectedItems = importCandidates.filter(
+      (item) => item.selected && item.full_name.trim().length > 0
+    )
+    if (selectedItems.length === 0) {
+      setError('Seleziona almeno un contatto da importare.')
+      return
+    }
+
+    setImportingBulk(true)
+    setError(null)
+
+    try {
+      const rowsToInsert = selectedItems.map((item) => {
+        const unwantedFlag = item.access_tier === 'NON GRADITO / DIVIETO ACCESSO'
+        return {
+          full_name: item.full_name.trim(),
+          organization: item.organization.trim() || null,
+          role_title: item.role_title.trim() || null,
+          category: item.category,
+          access_tier: item.access_tier,
+          nda_status: item.nda_status,
+          phone: item.phone.trim() || null,
+          email: item.email.trim() || null,
+          relationship_notes: item.relationship_notes.trim() || null,
+          is_unwanted: unwantedFlag,
+          alert_level: unwantedFlag ? 'ALTO' : 'MEDIO',
+          physical_description: null,
+          known_locations: null,
+          security_directive: unwantedFlag
+            ? 'DIVIETO ASSOLUTO DI ACCESSO OVUNQUE. Respingere e avvisare immediatamente Scorta/Comando.'
+            : null,
+        }
+      })
+
+      const { error: insErr } = await supabase.from('executive_contacts').insert(rowsToInsert)
+      if (insErr) throw insErr
+
+      const hasAnyUnwanted = rowsToInsert.some((r) => r.is_unwanted)
+
+      await supabase.from('audit_logs').insert([
+        {
+          user_email: userEmail,
+          action: `CONTACT_BULK_IMPORT: Trasferiti ${rowsToInsert.length} contatti nella rubrica PRAESIDIUM`,
+          status: hasAnyUnwanted ? 'ALERT' : 'SUCCESS',
+        },
+      ])
+
+      setImportCandidates([])
+      setShowImportPanel(false)
+      setSuccessNotice(
+        `${rowsToInsert.length} ${
+          rowsToInsert.length === 1 ? 'contatto trasferito' : 'contatti trasferiti'
+        } nella Rubrica PRAESIDIUM.`
+      )
+      await loadDirectoryData()
+      if (onAuditUpdated) onAuditUpdated()
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Errore durante il salvataggio dei contatti importati.'))
+    } finally {
+      setImportingBulk(false)
+    }
+  }
 
   const resetContactForm = () => {
     setEditingContactId(null)
@@ -194,6 +701,7 @@ export default function StrategicDirectoryPanel({
 
   const handleEditContact = (contact: ExecutiveContact) => {
     setError(null)
+    setShowImportPanel(false)
     setEditingContactId(contact.id)
     setContactName(contact.full_name)
     setContactOrg(contact.organization || '')
@@ -455,6 +963,7 @@ export default function StrategicDirectoryPanel({
     return hay.includes(q)
   })
 
+  const selectedCandidatesCount = importCandidates.filter((c) => c.selected).length
   const isEditingUnwanted = contactTier === 'NON GRADITO / DIVIETO ACCESSO'
 
   return (
@@ -498,6 +1007,24 @@ export default function StrategicDirectoryPanel({
             <button
               type="button"
               onClick={() => {
+                setError(null)
+                setShowContactForm(false)
+                setShowImportPanel((prev) => !prev)
+              }}
+              className={
+                'min-h-[38px] text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-lg border transition font-bold ' +
+                (showImportPanel
+                  ? 'bg-sky-400 text-neutral-950 border-sky-300'
+                  : 'bg-neutral-950 hover:bg-neutral-800 text-sky-300 border-sky-700/80')
+              }
+            >
+              {showImportPanel ? 'Chiudi Importa' : 'Importa Rubrica'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowImportPanel(false)
                 resetContactForm()
                 setContactTier('NON GRADITO / DIVIETO ACCESSO')
                 setContactCategory('Soggetto Non Gradito / Watchlist')
@@ -511,6 +1038,7 @@ export default function StrategicDirectoryPanel({
             <button
               type="button"
               onClick={() => {
+                setShowImportPanel(false)
                 if (showContactForm) {
                   resetContactForm()
                 } else {
@@ -531,6 +1059,320 @@ export default function StrategicDirectoryPanel({
           {error && (
             <div className="p-3.5 bg-red-950/50 border border-red-800 text-red-200 text-sm rounded-lg">
               {error}
+            </div>
+          )}
+
+          {successNotice && (
+            <div className="p-3.5 bg-emerald-950/60 border border-emerald-700 text-emerald-200 text-sm rounded-lg">
+              {successNotice}
+            </div>
+          )}
+
+          {/* PANNELLO IMPORTAZIONE SELETTIVA DA RUBRICA TELEFONO (.VCF / .CSV / ANDROID PICKER) */}
+          {showImportPanel && (
+            <div className="p-4 sm:p-5 bg-neutral-950 border border-sky-600/60 rounded-xl space-y-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-3">
+                <div>
+                  <div className="text-sm uppercase tracking-wider text-sky-300 font-bold">
+                    Trasferimento Contatti da Rubrica Personale a PRAESIDIUM
+                  </div>
+                  <p className="text-xs text-neutral-400 mt-0.5">
+                    Seleziona direttamente dalla rubrica Android oppure carica un file{' '}
+                    <code className="text-sky-300">.vcf</code> (vCard) /{' '}
+                    <code className="text-sky-300">.csv</code> esportato da Google Contatti o Apple
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowImportPanel(false)
+                    setImportCandidates([])
+                  }}
+                  className="min-h-[34px] bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-700 text-xs font-semibold uppercase px-3 py-1 rounded-lg"
+                >
+                  Chiudi
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleOpenAndroidContactPicker}
+                  className={
+                    'min-h-[40px] px-4 py-2 rounded-lg text-xs uppercase tracking-wider font-bold border transition ' +
+                    (supportsNativePicker
+                      ? 'bg-sky-400 hover:bg-sky-300 text-neutral-950 border-sky-300'
+                      : 'bg-neutral-900 hover:bg-neutral-800 text-sky-300 border-sky-800')
+                  }
+                >
+                  Seleziona da Rubrica Telefono (Android)
+                </button>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".vcf,.vcard,.csv,text/vcard,text/x-vcard,text/csv"
+                  onChange={handleImportFileChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="min-h-[40px] bg-neutral-900 hover:bg-neutral-800 text-amber-300 border border-amber-700/80 px-4 py-2 rounded-lg text-xs uppercase tracking-wider font-bold transition"
+                >
+                  Carica File .VCF / .CSV
+                </button>
+              </div>
+
+              {importCandidates.length > 0 && (
+                <div className="space-y-4 pt-2 border-t border-neutral-800">
+                  {/* Impostazioni Rapide di Classificazione in Blocco */}
+                  <div className="p-3.5 bg-neutral-900/90 border border-neutral-800 rounded-xl space-y-3">
+                    <div className="text-xs uppercase font-bold text-sky-300">
+                      Classificazione Rapida Predefinita (applicabile a tutti i contatti estratti)
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] uppercase text-neutral-400 mb-1 font-semibold">
+                          Livello Accesso &amp; Filtro
+                        </label>
+                        <select
+                          value={defaultImportTier}
+                          onChange={(e) => {
+                            const val = e.target.value as ContactAccessTier
+                            setDefaultImportTier(val)
+                            applyBatchDefaultsToCandidates(
+                              val,
+                              defaultImportNda,
+                              defaultImportCategory
+                            )
+                          }}
+                          className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2 text-xs text-white"
+                        >
+                          <option value="ACCESSO DIRETTO">ACCESSO DIRETTO</option>
+                          <option value="FILTRO SEGRETERIA">FILTRO SEGRETERIA</option>
+                          <option value="RISERVATO / BLOCCO">RISERVATO / BLOCCO</option>
+                          <option value="NON GRADITO / DIVIETO ACCESSO">
+                            NON GRADITO / DIVIETO ACCESSO
+                          </option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] uppercase text-neutral-400 mb-1 font-semibold">
+                          Stato NDA
+                        </label>
+                        <select
+                          value={defaultImportNda}
+                          onChange={(e) => {
+                            const val = e.target.value as ContactNdaStatus
+                            setDefaultImportNda(val)
+                            applyBatchDefaultsToCandidates(
+                              defaultImportTier,
+                              val,
+                              defaultImportCategory
+                            )
+                          }}
+                          className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2 text-xs text-white"
+                        >
+                          <option value="NON RICHIESTO">NON RICHIESTO</option>
+                          <option value="IN CORSO">IN CORSO</option>
+                          <option value="ATTIVO">ATTIVO (Firmato)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] uppercase text-neutral-400 mb-1 font-semibold">
+                          Categoria
+                        </label>
+                        <select
+                          value={defaultImportCategory}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            setDefaultImportCategory(val)
+                            applyBatchDefaultsToCandidates(
+                              defaultImportTier,
+                              defaultImportNda,
+                              val
+                            )
+                          }}
+                          className="w-full bg-neutral-950 border border-neutral-700 rounded-lg p-2 text-xs text-white"
+                        >
+                          <option value="Cliente / Partner">Cliente / Partner</option>
+                          <option value="Legale / Fiscale">Legale / Fiscale</option>
+                          <option value="Istituzionale">Istituzionale</option>
+                          <option value="Famiglia / Privato">Famiglia / Privato</option>
+                          <option value="Soggetto Non Gradito / Watchlist">
+                            Soggetto Non Gradito / Watchlist
+                          </option>
+                          <option value="Altro">Altro</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Elenco Contatti Pronti al Trasferimento */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-neutral-200 uppercase">
+                      Anteprima Contatti ({selectedCandidatesCount} di {importCandidates.length}{' '}
+                      selezionati)
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setImportCandidates((prev) => prev.map((c) => ({ ...c, selected: true })))
+                        }
+                        className="px-2.5 py-1 rounded bg-neutral-900 border border-neutral-700 text-neutral-300 hover:text-white uppercase font-semibold"
+                      >
+                        Seleziona Tutti
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setImportCandidates((prev) =>
+                            prev.map((c) => ({ ...c, selected: false }))
+                          )
+                        }
+                        className="px-2.5 py-1 rounded bg-neutral-900 border border-neutral-700 text-neutral-300 hover:text-white uppercase font-semibold"
+                      >
+                        Deseleziona Tutti
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="max-h-96 overflow-y-auto space-y-2.5 pr-1">
+                    {importCandidates.map((item) => (
+                      <div
+                        key={item.tempId}
+                        className={
+                          'p-3 rounded-xl border space-y-2.5 transition ' +
+                          (item.selected
+                            ? 'bg-neutral-900 border-sky-700/60'
+                            : 'bg-neutral-950/60 border-neutral-800 opacity-60')
+                        }
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={item.selected}
+                              onChange={(e) =>
+                                updateCandidateField(item.tempId, 'selected', e.target.checked)
+                              }
+                              className="accent-sky-400 w-4 h-4"
+                            />
+                            <span className="font-bold text-white text-sm">{item.full_name}</span>
+                            {item.isDuplicate && (
+                              <span className="px-2 py-0.5 rounded bg-amber-950 border border-amber-700 text-amber-300 text-[10px] font-bold uppercase">
+                                Già presente in rubrica
+                              </span>
+                            )}
+                          </label>
+
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-300 font-mono">
+                            {item.phone && <span>{item.phone}</span>}
+                            {item.email && <span className="text-sky-300">{item.email}</span>}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
+                          <input
+                            type="text"
+                            value={item.full_name}
+                            onChange={(e) =>
+                              updateCandidateField(item.tempId, 'full_name', e.target.value)
+                            }
+                            placeholder="Nome e Cognome"
+                            className="bg-neutral-950 border border-neutral-700 rounded-lg px-2.5 py-1.5 text-white"
+                          />
+                          <input
+                            type="text"
+                            value={item.organization}
+                            onChange={(e) =>
+                              updateCandidateField(item.tempId, 'organization', e.target.value)
+                            }
+                            placeholder="Società / Ente"
+                            className="bg-neutral-950 border border-neutral-700 rounded-lg px-2.5 py-1.5 text-white"
+                          />
+                          <select
+                            aria-label="Livello accesso contatto importato"
+                            value={item.access_tier}
+                            onChange={(e) =>
+                              updateCandidateField(
+                                item.tempId,
+                                'access_tier',
+                                e.target.value as ContactAccessTier
+                              )
+                            }
+                            className="bg-neutral-950 border border-neutral-700 rounded-lg px-2.5 py-1.5 text-white font-semibold"
+                          >
+                            <option value="ACCESSO DIRETTO">Accesso Diretto</option>
+                            <option value="FILTRO SEGRETERIA">Filtro Segreteria</option>
+                            <option value="RISERVATO / BLOCCO">Riservato / Blocco</option>
+                            <option value="NON GRADITO / DIVIETO ACCESSO">
+                              Non Gradito / Divieto
+                            </option>
+                          </select>
+                          <select
+                            aria-label="Stato NDA contatto importato"
+                            value={item.nda_status}
+                            onChange={(e) =>
+                              updateCandidateField(
+                                item.tempId,
+                                'nda_status',
+                                e.target.value as ContactNdaStatus
+                              )
+                            }
+                            className="bg-neutral-950 border border-neutral-700 rounded-lg px-2.5 py-1.5 text-white"
+                          >
+                            <option value="NON RICHIESTO">NDA: Non Richiesto</option>
+                            <option value="IN CORSO">NDA: In Corso</option>
+                            <option value="ATTIVO">NDA: Attivo</option>
+                          </select>
+                          <select
+                            aria-label="Categoria contatto importato"
+                            value={item.category}
+                            onChange={(e) =>
+                              updateCandidateField(item.tempId, 'category', e.target.value)
+                            }
+                            className="bg-neutral-950 border border-neutral-700 rounded-lg px-2.5 py-1.5 text-white"
+                          >
+                            <option value="Cliente / Partner">Cliente / Partner</option>
+                            <option value="Legale / Fiscale">Legale / Fiscale</option>
+                            <option value="Istituzionale">Istituzionale</option>
+                            <option value="Famiglia / Privato">Famiglia / Privato</option>
+                            <option value="Soggetto Non Gradito / Watchlist">
+                              Non Gradito / Watchlist
+                            </option>
+                            <option value="Altro">Altro</option>
+                          </select>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap justify-end gap-2.5 pt-2 border-t border-neutral-800">
+                    <button
+                      type="button"
+                      onClick={() => setImportCandidates([])}
+                      className="min-h-[38px] bg-neutral-900 text-neutral-300 border border-neutral-700 text-xs uppercase px-4 py-1.5 rounded-lg font-semibold"
+                    >
+                      Svuota Elenco
+                    </button>
+                    <button
+                      type="button"
+                      disabled={importingBulk || selectedCandidatesCount === 0}
+                      onClick={handleConfirmBulkImport}
+                      className="min-h-[38px] bg-emerald-400 hover:bg-emerald-300 text-neutral-950 font-bold text-xs uppercase tracking-wider px-5 py-1.5 rounded-lg transition disabled:opacity-50"
+                    >
+                      {importingBulk
+                        ? 'Trasferimento in corso...'
+                        : `Trasferisci in PRAESIDIUM (${selectedCandidatesCount})`}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -695,11 +1537,7 @@ export default function StrategicDirectoryPanel({
                   </label>
                   <select
                     value={contactNda}
-                    onChange={(e) =>
-                      setContactNda(
-                        e.target.value as 'ATTIVO' | 'IN CORSO' | 'NON RICHIESTO'
-                      )
-                    }
+                    onChange={(e) => setContactNda(e.target.value as ContactNdaStatus)}
                     className="w-full bg-neutral-900 border border-neutral-700 rounded-lg p-2.5 text-base sm:text-sm text-white"
                   >
                     <option value="NON RICHIESTO">NON RICHIESTO</option>
