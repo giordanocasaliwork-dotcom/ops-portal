@@ -21,6 +21,7 @@ import VipPreferencesPanel from '../../components/VipPreferencesPanel'
 import DelegationsTasksPanel from '../../components/DelegationsTasksPanel'
 import ExpenseNotesPanel from '../../components/ExpenseNotesPanel'
 import SopChecklists from '../../components/SopChecklists'
+import OperatorTrainingPanel from '../../components/OperatorTrainingPanel'
 import BackupManager from '../../components/BackupManager'
 
 export default function DashboardPage() {
@@ -837,6 +838,11 @@ export default function DashboardPage() {
 
         {/* 10. PROCEDURE OPERATIVE / SOP */}
         {!isExecutive && <SopChecklists {...sopProps} />}
+
+        {/* 10B. PRONTEZZA FISICA & CONDITIONING AI (PRIVATO PER SINGOLO OPERATORE) */}
+        {!isExecutive && (
+          <OperatorTrainingPanel userId={user.id} userEmail={user.email || ''} />
+        )}
 
         {/* 11. BACKUP & RIPRISTINO */}
         {isAdmin && <BackupManager {...backupProps} />}
