@@ -1,4 +1,4 @@
-'use client'
+ 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '../utils/supabase/client'
@@ -72,6 +72,35 @@ const RECOVERY_STATES = [
   'Sonno Ridotto / Alta Fatica (Protocollo Auto-Scarico)',
 ] as const
 
+async function extractEdgeFunctionError(fnError: unknown, fallback: string): Promise<string> {
+  if (typeof fnError === 'object' && fnError !== null && 'context' in fnError) {
+    const ctx = (fnError as { context?: unknown }).context
+    if (ctx instanceof Response) {
+      try {
+        const cloned = ctx.clone()
+        const jsonBody = await cloned.json()
+        if (jsonBody && typeof jsonBody.error === 'string' && jsonBody.error.trim()) {
+          return `${jsonBody.error} (HTTP ${ctx.status})`
+        }
+      } catch {
+        try {
+          const textBody = await ctx.text()
+          if (textBody.trim()) {
+            return `${textBody.slice(0, 180)} (HTTP ${ctx.status})`
+          }
+        } catch {
+          // ignora
+        }
+      }
+      return `Errore server Edge Function (HTTP ${ctx.status})`
+    }
+  }
+  if (fnError instanceof Error && fnError.message) {
+    return fnError.message
+  }
+  return fallback
+}
+
 export default function OperatorTrainingPanel({
   userId,
   userEmail,
@@ -83,7 +112,6 @@ export default function OperatorTrainingPanel({
   const [selectedDayIdx, setSelectedDayIdx] = useState(0)
   const [showBuilder, setShowBuilder] = useState(false)
 
-  // Parametri configurazione scheda personale
   const [goal, setGoal] = useState<string>(GOALS[0])
   const [experienceLevel, setExperienceLevel] = useState<string>('Avanzato')
   const [daysPerWeek, setDaysPerWeek] = useState<number>(4)
@@ -92,7 +120,6 @@ export default function OperatorTrainingPanel({
   const [recoveryStatus, setRecoveryStatus] = useState<string>(RECOVERY_STATES[0])
   const [limitations, setLimitations] = useState<string>('')
 
-  // Stati adattamento rapido seduta del giorno
   const [showQuickAdapt, setShowQuickAdapt] = useState(false)
   const [adaptReason, setAdaptReason] = useState('Sonno ridotto / Fatica operativa — Riduci carico')
   const [adaptMinutes, setAdaptMinutes] = useState<number>(25)
@@ -172,7 +199,11 @@ export default function OperatorTrainingPanel({
       )
 
       if (fnError) {
-        throw new Error(fnError.message || 'Errore invocazione motore AI preparazione.')
+        const detailedMsg = await extractEdgeFunctionError(
+          fnError,
+          'Errore invocazione motore AI preparazione.'
+        )
+        throw new Error(detailedMsg)
       }
       if (fnData?.error) {
         throw new Error(String(fnData.error))
@@ -247,7 +278,11 @@ export default function OperatorTrainingPanel({
       )
 
       if (fnError) {
-        throw new Error(fnError.message || 'Errore adattamento seduta odierna.')
+        const detailedMsg = await extractEdgeFunctionError(
+          fnError,
+          'Errore adattamento seduta odierna.'
+        )
+        throw new Error(detailedMsg)
       }
       if (fnData?.error) {
         throw new Error(String(fnData.error))
@@ -534,7 +569,6 @@ export default function OperatorTrainingPanel({
             </div>
           )}
 
-          {/* CONFIGURATORE SCHEDA PERSONALE AI */}
           {showBuilder && (
             <form
               onSubmit={handleGenerateFullPlan}
@@ -693,10 +727,8 @@ export default function OperatorTrainingPanel({
             </form>
           )}
 
-          {/* VISUALIZZAZIONE SCHEDA PERSONALE ATTIVA */}
           {!loadingPlan && storedPlan && activeDay && (
             <div className="space-y-4">
-              {/* Riepilogo Ciclo & Regola Autoregolazione */}
               <div className="bg-neutral-950 border border-teal-900/50 rounded-xl p-4 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-base sm:text-lg font-bold text-white">
@@ -719,7 +751,6 @@ export default function OperatorTrainingPanel({
                 )}
               </div>
 
-              {/* Selettore Giorni + Azioni Seduta Odierna */}
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   {days.map((d, idx) => {
@@ -793,7 +824,6 @@ export default function OperatorTrainingPanel({
                 </div>
               </div>
 
-              {/* Drawer Rimodulazione Rapida Seduta del Giorno */}
               {showQuickAdapt && (
                 <form
                   onSubmit={handleAdaptCurrentDay}
@@ -881,7 +911,6 @@ export default function OperatorTrainingPanel({
                 </form>
               )}
 
-              {/* Dettaglio Esercizi Giorno Selezionato */}
               <div className="bg-neutral-950 border border-teal-900/50 border-l-4 border-l-teal-400 rounded-xl p-4 sm:p-5 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-3">
                   <div>
