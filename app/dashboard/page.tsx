@@ -21,7 +21,6 @@ import VipPreferencesPanel from '../../components/VipPreferencesPanel'
 import DelegationsTasksPanel from '../../components/DelegationsTasksPanel'
 import ExpenseNotesPanel from '../../components/ExpenseNotesPanel'
 import SopChecklists from '../../components/SopChecklists'
-import OperatorTrainingPanel from '../../components/OperatorTrainingPanel'
 import BackupManager from '../../components/BackupManager'
 
 export default function DashboardPage() {
@@ -481,14 +480,19 @@ export default function DashboardPage() {
                 </button>
               )}
 
-              {isAdmin && (
+              {!isExecutive && (
                 <button
                   type="button"
                   onClick={() => router.push('/team')}
-                  className="min-h-[40px] bg-neutral-950 hover:bg-neutral-800 text-amber-300 border border-neutral-700 text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition font-semibold flex items-center gap-2"
+                  className={
+                    'min-h-[40px] bg-neutral-950 hover:bg-neutral-800 border text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition font-semibold flex items-center gap-2 ' +
+                    (isAdmin
+                      ? 'text-amber-300 border-neutral-700'
+                      : 'text-teal-300 border-teal-700/80')
+                  }
                 >
-                  <span>Gestione Team</span>
-                  {pendingUsersCount > 0 && (
+                  <span>{isAdmin ? 'Gestione Team' : 'Gestione Personale'}</span>
+                  {isAdmin && pendingUsersCount > 0 && (
                     <span className="px-2 py-0.5 rounded-full bg-amber-400 text-neutral-950 text-xs font-bold animate-pulse">
                       +{pendingUsersCount}
                     </span>
@@ -838,11 +842,6 @@ export default function DashboardPage() {
 
         {/* 10. PROCEDURE OPERATIVE / SOP */}
         {!isExecutive && <SopChecklists {...sopProps} />}
-
-        {/* 10B. PRONTEZZA FISICA & CONDITIONING AI (PRIVATO PER SINGOLO OPERATORE) */}
-        {!isExecutive && (
-          <OperatorTrainingPanel userId={user.id} userEmail={user.email || ''} />
-        )}
 
         {/* 11. BACKUP & RIPRISTINO */}
         {isAdmin && <BackupManager {...backupProps} />}
