@@ -42,6 +42,17 @@ export interface OperatorCertification {
   updated_at: string
 }
 
+export interface OperatorShiftLog {
+  id: string
+  operator_id: string | null
+  operator_email: string
+  operator_name: string
+  started_at: string
+  ended_at: string | null
+  duration_minutes: number | null
+  created_at: string
+}
+
 interface TeamMemberOption {
   id: string
   full_name: string | null
@@ -85,6 +96,36 @@ function toLocalInputFormat(isoString?: string | null): string {
   )}:${pad(valid.getMinutes())}`
 }
 
+function formatRomeDateTime(isoString?: string | null): string {
+  if (!isoString) return '—'
+  const d = new Date(isoString)
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleString('it-IT', {
+    timeZone: 'Europe/Rome',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
+}
+
+function formatShiftDuration(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined || !Number.isFinite(minutes)) return '—'
+  const safeMins = Math.max(0, Math.floor(minutes))
+  if (safeMins < 60) return `${safeMins} min`
+  const h = Math.floor(safeMins / 60)
+  const m = safeMins % 60
+  return `${h}h ${String(m).padStart(2, '0')}m`
+}
+
+function escapeCsvCell(value: string | number | null | undefined): string {
+  const raw = value === null || value === undefined ? '' : String(value)
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
+  return `"${safe.replace(/"/g, '""')}"`
+}
+
 function formatMemberLabel(m: TeamMemberOption): string {
   const base = m.full_name || m.email || 'Operatore'
   return m.callsign ? `[${m.callsign}] ${base}` : base
@@ -117,6 +158,17 @@ export default function ShiftAndCertsPanel({
   const [currentOperatorLabel, setCurrentOperatorLabel] = useState<string>(
     userEmail || 'Operatore'
   )
+
+  // Stati Registro Presenza (Inizio / Fine Turno)
+  const [shiftLogs, setShiftLogs] = useState<OperatorShiftLog[]>([])
+  const [shiftLoading, setShiftLoading] = useState(true)
+  const [shiftBusy, setShiftBusy] = useState(false)
+  const [shiftExporting, setShiftExporting] = useState(false)
+  const [shiftError, setShiftError] = useState<string | null>(null)
+  const [shiftFeedback, setShiftFeedback] = useState<string | null>(null)
+  const [showShiftHistory, setShowShiftHistory] = useState(false)
+  const [confirmEndShift, setConfirmEndShift] = useState(false)
+  const [shiftNowTick, setShiftNowTick] = useState(() => Date.now())
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -152,8 +204,9 @@ export default function ShiftAndCertsPanel({
 
   const loadAllData = useCallback(async () => {
     setLoading(true)
+    setShiftLoading(true)
     try {
-      const [handoversRes, certsRes, membersRes] = await Promise.all([
+      const [handoversRes, certsRes, membersRes, shiftLogsRes] = await Promise.all([
         supabase
           .from('shift_handovers')
           .select('*')
@@ -168,6 +221,11 @@ export default function ShiftAndCertsPanel({
           .select('id, full_name, callsign, email, role, is_active')
           .eq('is_active', true)
           .order('full_name', { ascending: true }),
+        supabase
+          .from('operator_shift_logs')
+          .select('*')
+          .order('started_at', { ascending: false })
+          .limit(200),
       ])
 
       if (handoversRes.error) {
@@ -192,8 +250,16 @@ export default function ShiftAndCertsPanel({
           setCurrentOperatorLabel(formatMemberLabel(me))
         }
       }
+
+      if (shiftLogsRes.error) {
+        setShiftError(shiftLogsRes.error.message)
+      } else if (shiftLogsRes.data) {
+        setShiftError(null)
+        setShiftLogs(shiftLogsRes.data as OperatorShiftLog[])
+      }
     } finally {
       setLoading(false)
+      setShiftLoading(false)
     }
   }, [supabase, userId])
 
@@ -206,6 +272,36 @@ export default function ShiftAndCertsPanel({
     const timer = setTimeout(() => setConfirmDeleteId(null), 5000)
     return () => clearTimeout(timer)
   }, [confirmDeleteId])
+
+  useEffect(() => {
+    if (!confirmEndShift) return
+    const timer = setTimeout(() => setConfirmEndShift(false), 5000)
+    return () => clearTimeout(timer)
+  }, [confirmEndShift])
+
+  const openShift = useMemo(
+    () => shiftLogs.find((s) => s.operator_id === userId && s.ended_at === null) || null,
+    [shiftLogs, userId]
+  )
+
+  const lastClosedShift = useMemo(
+    () => shiftLogs.find((s) => s.operator_id === userId && s.ended_at !== null) || null,
+    [shiftLogs, userId]
+  )
+
+  useEffect(() => {
+    if (!openShift) return
+    setShiftNowTick(Date.now())
+    const timer = setInterval(() => setShiftNowTick(Date.now()), 30000)
+    return () => clearInterval(timer)
+  }, [openShift])
+
+  const openShiftElapsedMinutes = useMemo(() => {
+    if (!openShift) return 0
+    const startMs = new Date(openShift.started_at).getTime()
+    if (Number.isNaN(startMs)) return 0
+    return Math.max(0, Math.floor((shiftNowTick - startMs) / 60000))
+  }, [openShift, shiftNowTick])
 
   const pendingHandoversCount = useMemo(
     () => handovers.filter((h) => !h.is_acknowledged).length,
@@ -220,6 +316,151 @@ export default function ShiftAndCertsPanel({
       }).length,
     [certifications]
   )
+
+  // Gestione Inizio / Fine Turno (RPC server-side immutabile + flash Telegram)
+  const handleStartShift = async () => {
+    if (shiftBusy || openShift) return
+    setShiftBusy(true)
+    setShiftError(null)
+    setShiftFeedback(null)
+    setConfirmEndShift(false)
+
+    try {
+      const { data, error: rpcErr } = await supabase.rpc('start_operator_shift')
+      if (rpcErr) throw rpcErr
+
+      const row = (Array.isArray(data) ? data[0] : data) as OperatorShiftLog | null
+      setShiftFeedback(
+        row?.started_at
+          ? `Inizio turno registrato alle ${formatRomeDateTime(row.started_at)} (orario server); flash Telegram accodato.`
+          : 'Inizio turno registrato (orario server); flash Telegram accodato.'
+      )
+      await loadAllData()
+      onAuditUpdated?.()
+    } catch (err: unknown) {
+      setShiftError(getErrorMessage(err, 'Errore durante la registrazione dell’inizio turno.'))
+    } finally {
+      setShiftBusy(false)
+    }
+  }
+
+  const handleEndShift = async () => {
+    if (shiftBusy || !openShift) return
+
+    if (!confirmEndShift) {
+      setConfirmEndShift(true)
+      return
+    }
+
+    setConfirmEndShift(false)
+    setShiftBusy(true)
+    setShiftError(null)
+    setShiftFeedback(null)
+
+    try {
+      const { data, error: rpcErr } = await supabase.rpc('end_operator_shift')
+      if (rpcErr) throw rpcErr
+
+      const row = (Array.isArray(data) ? data[0] : data) as OperatorShiftLog | null
+      const durText =
+        row?.duration_minutes !== undefined && row?.duration_minutes !== null
+          ? ` — Durata: ${formatShiftDuration(row.duration_minutes)}`
+          : ''
+      setShiftFeedback(
+        row?.ended_at
+          ? `Fine turno registrata alle ${formatRomeDateTime(row.ended_at)}${durText}; flash Telegram accodato.`
+          : `Fine turno registrata${durText}; flash Telegram accodato.`
+      )
+      await loadAllData()
+      onAuditUpdated?.()
+    } catch (err: unknown) {
+      setShiftError(getErrorMessage(err, 'Errore durante la chiusura del turno.'))
+    } finally {
+      setShiftBusy(false)
+    }
+  }
+
+  const handleExportShiftCsv = async () => {
+    if (shiftExporting) return
+    setShiftExporting(true)
+    setShiftError(null)
+
+    try {
+      const allRows: OperatorShiftLog[] = []
+      const pageSize = 1000
+      let offset = 0
+
+      while (true) {
+        const { data, error: fetchErr } = await supabase
+          .from('operator_shift_logs')
+          .select('*')
+          .order('started_at', { ascending: false })
+          .range(offset, offset + pageSize - 1)
+
+        if (fetchErr) throw fetchErr
+        const batch = (data || []) as OperatorShiftLog[]
+        allRows.push(...batch)
+        if (batch.length < pageSize) break
+        offset += pageSize
+      }
+
+      if (allRows.length === 0) {
+        setShiftFeedback('Nessuna timbratura turno da esportare.')
+        return
+      }
+
+      const headers = [
+        'ID',
+        'Operatore',
+        'Email',
+        'Inizio (Europe/Rome)',
+        'Fine (Europe/Rome)',
+        'Durata (min)',
+        'Durata',
+        'Stato',
+        'Inizio ISO (UTC)',
+        'Fine ISO (UTC)',
+      ]
+
+      const lines = [
+        headers.map(escapeCsvCell).join(';'),
+        ...allRows.map((row) =>
+          [
+            row.id,
+            row.operator_name,
+            row.operator_email,
+            formatRomeDateTime(row.started_at),
+            row.ended_at ? formatRomeDateTime(row.ended_at) : '',
+            row.duration_minutes ?? '',
+            formatShiftDuration(row.duration_minutes),
+            row.ended_at ? 'CHIUSO' : 'IN CORSO',
+            row.started_at,
+            row.ended_at || '',
+          ]
+            .map(escapeCsvCell)
+            .join(';')
+        ),
+      ]
+
+      const csvContent = `\uFEFF${lines.join('\r\n')}`
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const dateStamp = new Date().toISOString().slice(0, 10)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `praesidium-turni-${dateStamp}.csv`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+
+      setShiftFeedback(`Esportazione CSV completata (${allRows.length} timbrature).`)
+    } catch (err: unknown) {
+      setShiftError(getErrorMessage(err, 'Errore durante l’esportazione CSV del registro turni.'))
+    } finally {
+      setShiftExporting(false)
+    }
+  }
 
   // Gestione Form Cambio Turno
   const resetHandoverForm = () => {
@@ -488,19 +729,9 @@ export default function ShiftAndCertsPanel({
   }, [certifications, certStatusFilter, certSearch])
 
   return (
-    <div
-      className={
-        'bg-orange-950/20 border border-orange-800/70 border-t-2 border-t-orange-400 rounded-xl p-4 sm:p-6 shadow-xl ' +
-        (isPanelOpen ? 'space-y-5' : '')
-      }
-    >
+    <div className="bg-orange-950/20 border border-orange-800/70 border-t-2 border-t-orange-400 rounded-xl p-4 sm:p-6 shadow-xl space-y-4">
       {/* Intestazione Sezione */}
-      <div
-        className={
-          'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 ' +
-          (isPanelOpen ? 'border-b border-orange-900/60 pb-4' : '')
-        }
-      >
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-orange-900/60 pb-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="px-3 py-1 rounded-md bg-orange-500/20 text-orange-300 border border-orange-400/50 text-sm sm:text-base font-bold uppercase tracking-wider">
@@ -556,6 +787,207 @@ export default function ShiftAndCertsPanel({
                 </span>
               )}
             </button>
+          </div>
+        )}
+      </div>
+
+      {/* ================================================================== */}
+      {/* BARRA RAPIDA INIZIO / FINE TURNO (SEMPRE VISIBILE, IMMUTABILE)     */}
+      {/* ================================================================== */}
+      <div
+        className={
+          'rounded-xl border p-3.5 sm:p-4 space-y-3 ' +
+          (openShift
+            ? 'bg-emerald-950/25 border-emerald-600/70'
+            : 'bg-neutral-950/80 border-orange-900/60')
+        }
+      >
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={
+                  'inline-block w-2.5 h-2.5 rounded-full ' +
+                  (openShift ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-500')
+                }
+              />
+              <span className="text-xs font-bold uppercase tracking-wider text-neutral-200">
+                {shiftLoading
+                  ? 'Verifica stato turno...'
+                  : openShift
+                  ? 'In Servizio (Turno Aperto)'
+                  : 'Fuori Servizio (Nessun Turno Aperto)'}
+              </span>
+              {openShift && (
+                <span className="px-2 py-0.5 rounded bg-emerald-900/70 border border-emerald-500/50 text-emerald-200 text-[11px] font-mono font-bold">
+                  {formatShiftDuration(openShiftElapsedMinutes)}
+                </span>
+              )}
+              <span className="px-2 py-0.5 rounded bg-neutral-900 border border-neutral-700 text-neutral-400 text-[10px] uppercase tracking-wider">
+                Registro Immutabile • Flash TG
+              </span>
+            </div>
+
+            <div className="text-xs text-neutral-400 font-mono">
+              {openShift ? (
+                <>
+                  Inizio registrato:{' '}
+                  <strong className="text-emerald-300">
+                    {formatRomeDateTime(openShift.started_at)}
+                  </strong>{' '}
+                  (Roma)
+                </>
+              ) : lastClosedShift ? (
+                <>
+                  Ultimo turno chiuso:{' '}
+                  <strong className="text-neutral-200">
+                    {formatRomeDateTime(lastClosedShift.started_at)}
+                  </strong>{' '}
+                  &rarr;{' '}
+                  <strong className="text-neutral-200">
+                    {formatRomeDateTime(lastClosedShift.ended_at)}
+                  </strong>{' '}
+                  ({formatShiftDuration(lastClosedShift.duration_minutes)})
+                </>
+              ) : (
+                'Nessuna timbratura turno registrata finora.'
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {!openShift ? (
+              <button
+                type="button"
+                disabled={shiftBusy || shiftLoading}
+                onClick={handleStartShift}
+                className="min-h-[40px] px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-neutral-950 text-xs sm:text-sm font-extrabold uppercase tracking-wider transition shadow-md"
+              >
+                {shiftBusy ? 'Registrazione...' : 'Inizio Turno'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={shiftBusy}
+                onClick={handleEndShift}
+                className={
+                  'min-h-[40px] px-4 py-2 rounded-lg disabled:opacity-50 text-xs sm:text-sm font-extrabold uppercase tracking-wider transition shadow-md border ' +
+                  (confirmEndShift
+                    ? 'bg-red-600 hover:bg-red-500 text-white border-red-300 animate-pulse'
+                    : 'bg-rose-500 hover:bg-rose-400 text-neutral-950 border-rose-400')
+                }
+              >
+                {shiftBusy
+                  ? 'Chiusura...'
+                  : confirmEndShift
+                  ? 'Conferma Fine Turno?'
+                  : 'Fine Turno'}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowShiftHistory((prev) => !prev)}
+              className="min-h-[40px] px-3 py-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-200 text-xs font-semibold uppercase tracking-wider transition"
+            >
+              {showShiftHistory
+                ? 'Nascondi Registro'
+                : `Registro (${shiftLogs.length})`}
+            </button>
+
+            {shiftLogs.length > 0 && (
+              <button
+                type="button"
+                disabled={shiftExporting}
+                onClick={handleExportShiftCsv}
+                className="min-h-[40px] px-3 py-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-orange-800/70 text-orange-300 text-xs font-semibold uppercase tracking-wider transition disabled:opacity-50"
+              >
+                {shiftExporting ? 'Export...' : 'Esporta CSV'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {shiftError && (
+          <div className="p-2.5 rounded-lg bg-red-950/60 border border-red-800 text-red-200 text-xs">
+            {shiftError}
+          </div>
+        )}
+
+        {shiftFeedback && (
+          <div className="p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-800 text-emerald-200 text-xs flex items-center justify-between gap-2">
+            <span>{shiftFeedback}</span>
+            <button
+              type="button"
+              onClick={() => setShiftFeedback(null)}
+              className="uppercase underline shrink-0"
+            >
+              Chiudi
+            </button>
+          </div>
+        )}
+
+        {showShiftHistory && (
+          <div className="border-t border-neutral-800 pt-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-400">
+              <span>
+                Ultime {shiftLogs.length} timbrature (orario server Europe/Rome, non modificabili né eliminabili).
+              </span>
+              <span>Su Telegram viene inviata solo la sigla operatore + orario.</span>
+            </div>
+
+            {shiftLogs.length === 0 ? (
+              <p className="text-xs text-neutral-500 py-2">
+                Nessuna timbratura in archivio.
+              </p>
+            ) : (
+              <div className="max-h-72 overflow-y-auto overflow-x-auto rounded-lg border border-neutral-800 bg-neutral-950">
+                <table className="w-full text-left text-xs min-w-[560px]">
+                  <thead className="sticky top-0 bg-neutral-900 text-neutral-400 uppercase text-[10px] tracking-wider border-b border-neutral-800">
+                    <tr>
+                      <th className="px-3 py-2">Operatore</th>
+                      <th className="px-3 py-2">Inizio (Roma)</th>
+                      <th className="px-3 py-2">Fine (Roma)</th>
+                      <th className="px-3 py-2">Durata</th>
+                      <th className="px-3 py-2">Stato</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-800/80 font-mono">
+                    {shiftLogs.map((row) => (
+                      <tr key={row.id} className="hover:bg-neutral-900/50">
+                        <td className="px-3 py-2 font-sans text-neutral-200">
+                          {row.operator_name}
+                        </td>
+                        <td className="px-3 py-2 text-emerald-300">
+                          {formatRomeDateTime(row.started_at)}
+                        </td>
+                        <td className="px-3 py-2 text-neutral-300">
+                          {row.ended_at ? formatRomeDateTime(row.ended_at) : '—'}
+                        </td>
+                        <td className="px-3 py-2 text-neutral-200">
+                          {row.ended_at
+                            ? formatShiftDuration(row.duration_minutes)
+                            : row.operator_id === userId
+                            ? formatShiftDuration(openShiftElapsedMinutes)
+                            : 'In corso'}
+                        </td>
+                        <td className="px-3 py-2 font-sans">
+                          {row.ended_at ? (
+                            <span className="px-2 py-0.5 rounded bg-neutral-800 border border-neutral-700 text-neutral-300 text-[10px] font-bold uppercase">
+                              Chiuso
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded bg-emerald-900/70 border border-emerald-500/60 text-emerald-200 text-[10px] font-bold uppercase animate-pulse">
+                              In Corso
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
       </div>
