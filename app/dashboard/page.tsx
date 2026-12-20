@@ -480,6 +480,14 @@ export default function DashboardPage() {
                 </button>
               )}
 
+              <button
+                type="button"
+                onClick={() => router.push('/intelligence')}
+                className="min-h-[40px] bg-neutral-950 hover:bg-neutral-800 text-indigo-300 border border-indigo-700/80 text-xs sm:text-sm uppercase tracking-wider px-4 py-2 rounded-lg transition font-semibold"
+              >
+                Intelligence
+              </button>
+
               {!isExecutive && (
                 <button
                   type="button"
