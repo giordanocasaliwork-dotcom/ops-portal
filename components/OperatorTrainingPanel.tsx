@@ -107,7 +107,7 @@ export default function OperatorTrainingPanel({
 }: OperatorTrainingPanelProps) {
   const supabase = useMemo(() => createClient(), [])
 
-  const [isPanelOpen, setIsPanelOpen] = useState(false)
+  const [isPanelOpen, setIsPanelOpen] = useState(true)
   const [storedPlan, setStoredPlan] = useState<StoredTrainingRecord | null>(null)
   const [selectedDayIdx, setSelectedDayIdx] = useState(0)
   const [showBuilder, setShowBuilder] = useState(false)
