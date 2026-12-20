@@ -314,7 +314,6 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
   const [etaLabel, setEtaLabel] = useState<string>('')
   const [vehicleAsset, setVehicleAsset] = useState<string>('Executive')
   const [notes, setNotes] = useState<string>('')
-  const [notifyTelegram, setNotifyTelegram] = useState<boolean>(false)
 
   useEffect(() => {
     const timer = setInterval(() => setNowTick(Date.now()), 15000)
@@ -520,7 +519,7 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
         notes: notes.trim() || null,
         latitude: lat,
         longitude: lon,
-        notify_telegram: notifyTelegram,
+        notify_telegram: true,
         recorded_by: currentUserId,
         recorded_by_name: operatorDisplayName,
       }
@@ -533,12 +532,9 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
 
       setFeedback({
         type: 'ok',
-        text: notifyTelegram
-          ? 'Posizione R.S. aggiornata e flash inviato su Telegram.'
-          : 'Posizione R.S. aggiornata nel registro operativo.',
+        text: 'Posizione R.S. aggiornata; notifica Telegram accodata automaticamente sul gruppo collaboratori.',
       })
       setNotes('')
-      setNotifyTelegram(false)
       setIsFormOpen(false)
       await fetchMovements()
     } catch (err: unknown) {
@@ -975,16 +971,12 @@ export default function PrincipalMovementTracker({ userRole }: PrincipalMovement
           )}
 
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
-            <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={notifyTelegram}
-                onChange={(e) => setNotifyTelegram(e.target.checked)}
-                className="rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500"
-              />
-              <IconSend className="w-3.5 h-3.5 text-sky-400" />
-              Invia flash immediato sul canale Telegram operativo
-            </label>
+            <div className="inline-flex items-center gap-2 text-xs text-sky-300">
+              <IconSend className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span>
+                Invio Telegram obbligatorio attivo sul gruppo collaboratori (senza assetto e note; alert ETA +5m incluso).
+              </span>
+            </div>
 
             <div className="flex items-center gap-2">
               <button
